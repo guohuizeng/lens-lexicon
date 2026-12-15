@@ -58,6 +58,18 @@ key.txt       你的密钥，已在 .gitignore 里，不会进仓库
 - **框收紧**：主结果先出来，后台再单发一次"只问坐标"的请求，把过大的框收一收（面积不能放大 1.8 倍、不能小于 15、中心位移不超过 32），收不动就保持原样。
 - **词典**：有道 `jsonapi`，失败兜底 `dictionaryapi.dev`，本机缓存落在 `dict_cache.json`。
 
+## 改完之后
+
+双击 `提交.bat`，它会把改动收进 git 并推到 GitHub；也可以在命令行里：
+
+```bash
+git add -A && git commit -m "改了什么" && git push
+```
+
+仓库是私有的：https://github.com/guohuizeng/lens-lexicon
+
+`.git/hooks/pre-commit` 里装了一个钩子，任何一次提交只要碰到 `key.txt` 就直接拒绝——密钥进不了仓库。
+
 ## 已知的限制
 
 - 模型的框质量有上限。`tree` 偶尔会罩住整栋楼——收紧能缓解，根治不了。界面上给大框补了个小箭头，指向模型真正认定的那个点。
