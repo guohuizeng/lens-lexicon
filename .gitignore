@@ -1,0 +1,19 @@
+# 密钥：绝对不能进仓库
+key.txt
+*.key
+.env
+
+# 本机跑出来的缓存
+dict_cache.json
+__pycache__/
+*.pyc
+
+# 开发过程中的截图，几十张，不入库（仓库里只留 docs/ 下几张成品图）
+预览-*.png
+预览-*.jpg
+_t2.jpg
+
+# 系统垃圾
+thumbs.db
+.DS_Store
+desktop.ini

@@ -1,0 +1,4324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#E6E4DB">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>镜头词条 · LENS LEXICON</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+SC:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Charis+SIL:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* ===== 设计变量 ===== */
+:root{
+  --paper:#E6E4DB;
+  --paper-2:#F5F2E9;
+  --ink:#191A16;
+  --ink-2:#54554B;
+  --ink-3:#8A897C;
+  --rule:rgba(25,26,22,.16);
+  --rule-strong:rgba(25,26,22,.42);
+  --accent:#A8331F;
+  --stage:#212219;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background-color:var(--paper);
+  background-image:radial-gradient(rgba(25,26,22,.055) .6px, transparent .6px);
+  background-size:23px 23px;
+  color:var(--ink);
+  font-family:"Noto Serif SC","Songti SC",Georgia,serif;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ===== 报头 ===== */
+.masthead{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:24px;
+  padding:22px 36px 18px;border-bottom:1px solid var(--ink);
+}
+.brand{display:flex;flex-direction:column;gap:7px}
+.brand-line{display:flex;align-items:center;gap:9px;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-2)}
+.brand-mark{width:8px;height:8px;background:var(--accent);display:inline-block}
+.brand h1{
+  margin:0;font-size:23px;font-weight:600;letter-spacing:.02em;line-height:1.1;
+  font-family:"Noto Serif SC","Songti SC",serif;
+}
+.brand h1 em{font-style:normal;color:var(--ink-3);font-weight:400;font-size:15px;letter-spacing:.14em;margin-left:12px}
+.mast-meta{
+  text-align:right;font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;
+  letter-spacing:.1em;color:var(--ink-3);line-height:1.9;text-transform:uppercase;
+}
+.mast-meta b{color:var(--ink-2);font-weight:500}
+
+/* ===== 主体 ===== */
+/* 照片和词条当成一整张大纸：不再让照片自己成一张卡、右边空出一条。
+   纸宽贴着内容（照片宽 + 词条宽），纸高刚好卡在「报头以下、步骤条以上」，
+   于是上下左右都不留没人管的空档。 */
+.layout{display:flex;justify-content:flex-start;align-items:stretch;
+  width:max-content;max-width:calc(100% - 40px);margin:0 auto;
+  background:#F7F4EB;border:1px solid var(--rule-strong);
+  box-shadow:0 26px 46px -36px rgba(25,26,22,.65);
+  overflow:hidden}
+.stage-col{flex:0 0 auto;min-width:0;max-width:100%;padding:18px 20px;
+  display:flex;align-items:center;justify-content:center;background:none;border:0;box-shadow:none}
+.lex-col{flex:0 0 392px;border-left:1px solid var(--rule-strong);padding:22px 24px 26px;
+  height:100%;overflow-y:auto;scrollbar-width:thin;background:none}
+
+/* ===== 照片台 ===== */
+.frame{
+  position:relative;background:var(--stage);
+  border:1px solid var(--rule-strong);
+  box-shadow:0 26px 44px -34px rgba(0,0,0,.75), 0 2px 0 rgba(255,255,255,.35) inset;
+  overflow:hidden;
+  width:fit-content;max-width:100%;margin:0 auto;   /* 相框贴着照片，别在两边空出一大片深色 */
+}
+.frame.is-empty{box-shadow:0 26px 44px -34px rgba(0,0,0,.55);width:100%}
+/* 图片按列宽画会很高，竖屏照片要滚三屏才看得完。这里压到一屏内，
+   两侧留出相框的底色，右边词条和底部步骤条就都不用挪了 */
+/* 具体尺寸由 fitPhotoSize() 按窗口算，这里只管让它保持比例、不超出卡片 */
+#canvas{display:block;width:auto;height:auto;max-width:100%;margin:0 auto}
+#canvas[hidden]{display:none}
+/* 宽屏下右侧词条跟着滚，图再高也不用一直往上翻 */
+@media (min-width:1024px){
+  .lex-col{position:relative;top:0}
+  .stage-col{margin-top:0}
+}
+/* 步骤条钉在窗口最底部，横跨整个窗口，不再被左栏宽度牵着走 */
+.toolbar-dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);
+  border-top:1px solid var(--rule);box-shadow:0 -10px 18px -12px rgba(25,26,22,.35)}
+body{padding-bottom:96px}
+.tick{position:absolute;width:16px;height:16px;border:0 solid rgba(245,242,233,.55);pointer-events:none;display:none}
+.tick.tl{top:14px;left:14px;border-top-width:1px;border-left-width:1px}
+.tick.tr{top:14px;right:14px;border-top-width:1px;border-right-width:1px}
+.tick.bl{bottom:14px;left:14px;border-bottom-width:1px;border-left-width:1px}
+.tick.br{bottom:14px;right:14px;border-bottom-width:1px;border-right-width:1px}
+.frame.is-empty .tick{display:block}
+
+.dropzone{
+  aspect-ratio:4/3;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;padding:32px;text-align:center;color:var(--paper-2);
+}
+.dropzone[hidden]{display:none}
+.dz-eyebrow{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.26em;color:rgba(245,242,233,.5);text-transform:uppercase}
+.dz-title{font-size:19px;font-weight:500;letter-spacing:.02em;line-height:1.5}
+.dz-title span{color:rgba(245,242,233,.55);display:block;font-size:13px;margin-top:7px;letter-spacing:.04em}
+.dz-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+.dz-note{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.1em;color:rgba(245,242,233,.42);line-height:1.8}
+.dz-sample{background:none;border:0;padding:0;color:rgba(245,242,233,.75);font-family:"IBM Plex Mono",Consolas,monospace;
+  font-size:10.5px;letter-spacing:.1em;border-bottom:1px solid rgba(245,242,233,.35);cursor:pointer}
+.dz-sample:hover{color:var(--paper-2);border-color:var(--paper-2)}
+.glyph{width:34px;height:34px;opacity:.6}
+
+/* ===== 按钮 ===== */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;padding:9px 15px;
+  border:1px solid var(--ink);background:transparent;color:var(--ink);
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.btn:hover{background:var(--ink);color:var(--paper-2)}
+.btn--solid{background:var(--ink);color:var(--paper-2)}
+.btn--solid:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.dropzone .btn{border-color:rgba(245,242,233,.45);color:var(--paper-2)}
+.dropzone .btn:hover{background:var(--paper-2);color:var(--ink);border-color:var(--paper-2)}
+.dropzone .btn--solid{background:var(--paper-2);color:var(--ink);border-color:var(--paper-2)}
+.dropzone .btn--solid:hover{background:#fff;color:var(--ink)}
+.btn svg{width:13px;height:13px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn[disabled]:hover{background:transparent;color:var(--ink)}
+
+/* ===== 标本标签条 ===== */
+.caption{
+  display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:9px;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.13em;
+  color:var(--ink-3);text-transform:uppercase;
+}
+.caption b{color:var(--ink-2);font-weight:500}
+.caption .dot{display:inline-block;width:5px;height:5px;background:var(--ink-3);border-radius:50%;margin:0 7px;vertical-align:middle}
+.caption .dot.live{background:var(--accent)}
+
+.lex-col > .caption{margin-top:18px;margin-bottom:0;gap:10px;flex-wrap:wrap;
+  font-size:9.5px;letter-spacing:.09em;line-height:1.7}
+
+/* ===== 练习步骤 + 工具条 ===== */
+.toolbar{
+  display:flex;align-items:center;gap:16px;justify-content:space-between;
+  max-width:1220px;margin:0 auto;padding:13px 30px 12px;
+}
+.steps{display:flex;align-items:center;min-width:0;flex:1}
+.step{
+  display:flex;flex-direction:column;gap:2px;padding:8px 13px 7px;background:none;
+  border:1px solid var(--rule);text-align:left;cursor:pointer;transition:.16s;
+  flex:1 1 0;min-width:0;
+}
+.step i{font-family:"IBM Plex Mono",Consolas,monospace;font-size:8.5px;letter-spacing:.18em;color:var(--ink-3);font-style:normal}
+.step span{font-size:14px;letter-spacing:.02em}
+.step em{font-family:"IBM Plex Mono",Consolas,monospace;font-size:8.5px;letter-spacing:.06em;color:var(--ink-3);font-style:normal;margin-top:1px}
+.step:hover:not(.locked){border-color:var(--rule-strong)}
+.step.on{border-color:var(--ink);background:rgba(25,26,22,.035)}
+.step.on i{color:var(--accent)}
+.step.done em{color:#3A6B3A}
+.step.locked{opacity:.55;cursor:not-allowed}
+.step.locked em{color:var(--ink-3)}
+.step-line{width:12px;height:1px;background:var(--rule-strong);flex:none}
+.tb-side{display:flex;align-items:center;gap:10px;flex:none}
+.tb-btn{
+  padding:7px 12px;border:1px solid var(--rule-strong);background:transparent;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.08em;
+  color:var(--ink-2);cursor:pointer;white-space:nowrap;
+}
+.tb-btn:hover{border-color:var(--ink);color:var(--ink)}
+.tb-btn[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--paper-2)}
+.tb-export{padding:7px 14px;font-size:11px}
+.settings{
+  margin-top:12px;padding:13px 16px;border:1px solid var(--rule);background:rgba(255,255,255,.42);
+  display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;
+}
+.set-row{display:flex;align-items:center;gap:11px}
+.set-label{font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.set-label b{color:var(--ink);font-weight:500}
+.set-note{font-size:10.5px;color:var(--ink-3)}
+.sw-quiz .txt{letter-spacing:.14em}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:132px;height:1px;background:var(--rule-strong);outline:none;cursor:pointer
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:11px;height:11px;background:var(--accent);
+  border:1px solid var(--paper);border-radius:50%;cursor:pointer
+}
+input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--accent);border:1px solid var(--paper);border-radius:50%}
+.switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch .track{width:34px;height:17px;border:1px solid var(--rule-strong);position:relative;transition:background .18s ease,border-color .18s ease}
+.switch .track::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;background:var(--ink-3);transition:transform .18s ease,background .18s ease}
+.switch input:checked + .track{border-color:var(--ink);background:rgba(25,26,22,.06)}
+.switch input:checked + .track::after{transform:translateX(17px);background:var(--ink)}
+.switch .txt{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.1em;color:var(--ink-2);text-transform:uppercase}
+.toolbar .spacer{flex:1}
+.toolbar .actions{display:flex;gap:10px;align-items:flex-end}
+
+/* ===== 词条面板 ===== */
+.lex-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid var(--ink);padding-bottom:12px}
+.lex-title{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-2)}
+.lex-title span{display:block;font-family:"Noto Serif SC",serif;font-size:17px;letter-spacing:.06em;color:var(--ink);margin-top:6px}
+.lex-total{font-family:Newsreader,Georgia,serif;font-size:34px;line-height:.85;letter-spacing:-.02em}
+.lex-total small{display:block;font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.16em;color:var(--ink-3);text-align:right;margin-top:6px}
+.lex-filter{display:flex;gap:16px;margin:14px 0 2px}
+.filter-btn{
+  background:none;border:0;padding:0 0 3px;cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-3);border-bottom:1px solid transparent
+}
+.filter-btn.on{color:var(--ink);border-color:var(--accent)}
+.seg{display:flex;border:1px solid var(--rule-strong)}
+.seg-btn{
+  appearance:none;background:none;border:0;cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.12em;
+  color:var(--ink-3);padding:6px 11px;text-transform:uppercase;transition:color .15s ease,background .15s ease;
+}
+.seg-btn + .seg-btn{border-left:1px solid var(--rule-strong)}
+.seg-btn.on{background:var(--ink);color:var(--paper-2)}
+.seg-btn[disabled]{opacity:.38;cursor:not-allowed}
+.toolbar.is-cloud #threshold{opacity:.4;pointer-events:none}
+.pill{
+  appearance:none;cursor:pointer;align-self:flex-end;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.12em;
+  padding:5px 9px;border:1px solid var(--rule-strong);background:none;color:var(--ink-3);
+  text-transform:uppercase;white-space:nowrap;
+}
+.pill.ok{color:#3A6B3A;border-color:#3A6B3A}
+.pill.bad{color:var(--accent);border-color:var(--accent)}
+.lan-hint{margin-top:7px;font-size:10px;letter-spacing:.02em;color:var(--ink-2)}
+.lan-hint b{color:var(--accent);font-family:"IBM Plex Mono",Consolas,monospace;font-weight:500}
+.tap-row{display:flex;align-items:center;gap:10px;padding:12px 0 0;flex-wrap:wrap}
+.tap-toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-2);background:none;border:1px solid var(--line);border-radius:999px;padding:5px 11px 5px 7px;
+  transition:.18s}
+.tap-toggle:hover{border-color:var(--ink-3);color:var(--ink)}
+.tap-toggle .sw{width:22px;height:12px;border-radius:999px;background:#CFC9BB;position:relative;transition:.18s}
+.tap-toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;
+  background:#fff;transition:.18s}
+.tap-toggle[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.tap-toggle[aria-pressed="true"] .sw{background:var(--accent)}
+.tap-toggle[aria-pressed="true"] .sw::after{transform:translateX(10px)}
+.tap-note{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.04em;color:var(--ink-3)}
+.entries{list-style:none;margin:0;padding:0}
+.entry{
+  padding:13px 0 12px;border-bottom:1px solid var(--rule);
+  display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 10px;
+  transition:background .15s ease;
+}
+.entry:hover,.entry.hot{background:rgba(245,242,233,.85)}
+.entry .idx{
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;color:var(--accent);
+  letter-spacing:.04em;padding-top:7px
+}
+.entry-main{min-width:0}
+.wordrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.word{
+  background:none;border:0;padding:0;cursor:pointer;text-align:left;
+  font-family:Newsreader,Georgia,serif;font-size:22px;font-weight:500;letter-spacing:-.005em;color:var(--ink);
+  line-height:1.15
+}
+.word:hover{color:var(--accent)}
+.word.static{cursor:default}
+.word.static:hover{color:var(--ink)}
+.follow{
+  margin-left:auto;background:none;border:0;padding:0 0 1px;cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9px;letter-spacing:.1em;
+  color:var(--ink-3);border-bottom:1px dashed var(--rule-strong);
+  opacity:.5;transition:opacity .15s
+}
+.entry:hover .follow{opacity:1}
+.follow:hover{color:var(--accent);border-color:var(--accent);opacity:1}
+.ipa{font-family:"Charis SIL","Times New Roman",serif;font-size:12.5px;color:var(--ink-2);letter-spacing:.01em}
+.alias{font-family:Newsreader,Georgia,serif;font-size:13px;color:var(--ink-3);letter-spacing:.01em;font-style:italic}
+.meta{margin-top:5px;font-size:13px;color:var(--ink-2);line-height:1.65;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pos{font-family:"Charis SIL",serif;font-style:italic;color:var(--ink-3);font-size:11.5px}
+.count{font-family:"IBM Plex Mono",monospace;font-size:9.5px;color:var(--ink-3);letter-spacing:.06em;margin-left:auto}
+.eg{
+  margin-top:7px;font-family:Newsreader,Georgia,serif;font-style:italic;font-size:13px;
+  color:var(--ink-3);line-height:1.6
+}
+/* ===== 英英释义面板 ===== */
+.entry.open{background:rgba(245,242,233,.92)}
+.ed{
+  margin:12px 0 2px;padding:2px 0 6px 13px;border-left:2px solid var(--accent);
+  animation:edIn .18s ease both
+}
+@keyframes edIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.ed-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ed-kicker{font-family:"IBM Plex Mono",Consolas,monospace;font-size:8.5px;letter-spacing:.17em;
+  text-transform:uppercase;color:var(--accent)}
+.ed-via{font-family:"IBM Plex Mono",Consolas,monospace;font-size:8.5px;color:var(--ink-3);letter-spacing:.04em}
+.ed-src{font-family:"IBM Plex Mono",Consolas,monospace;font-size:8px;color:var(--ink-3);letter-spacing:.04em;
+  border:1px solid rgba(25,26,22,.18);padding:1px 4px;border-radius:2px}
+.ed-pos{font-family:Newsreader,Georgia,serif;font-style:italic;font-size:11.5px;color:var(--ink-3);
+  margin:9px 0 4px;letter-spacing:.02em}
+.ed-pos:first-of-type{margin-top:0}
+.ed-def{display:flex;gap:7px;font-family:Newsreader,Georgia,serif;font-size:14.5px;
+  line-height:1.6;color:var(--ink);margin-bottom:3px}
+.ed-def .n{font-family:"IBM Plex Mono",Consolas,monospace;font-size:9px;color:var(--ink-3);
+  padding-top:6px;flex:none;min-width:9px}
+.ed-eg{margin:2px 0 4px 16px;font-family:Newsreader,Georgia,serif;font-style:italic;
+  font-size:12.5px;color:var(--ink-3);line-height:1.55}
+.ed-loading{font-family:Newsreader,Georgia,serif;font-style:italic;font-size:13px;color:var(--ink-3);line-height:1.6}
+.ed-slow{font-family:"Noto Serif SC",serif;font-style:normal;font-size:10.5px;color:var(--ink-3);opacity:.8}
+.ed-err{font-size:12px;line-height:1.65;color:var(--accent)}
+.ed-links{margin-top:11px;display:flex;gap:14px;flex-wrap:wrap}
+.ed-links a{font-family:"IBM Plex Mono",Consolas,monospace;font-size:8.5px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule);
+  padding-bottom:2px}
+.ed-links a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.ed-tip{margin-top:9px;font-size:10.5px;color:var(--ink-3);line-height:1.6}
+.icon-btn{
+  width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;
+  background:none;border:1px solid transparent;cursor:pointer;color:var(--ink-3);padding:0;flex:none
+}
+.icon-btn:hover{color:var(--ink);border-color:var(--rule)}
+.icon-btn svg{width:14px;height:14px;display:block}
+.icon-btn.saved{color:var(--accent)}
+/* 说一句：先自己出声说，再揭参考句 */
+body.is-sentence #quizBar{display:none!important}
+.seg-sent{border-left:1px dashed var(--rule-strong)}
+.sent-pane{padding:2px 0 0}
+.sp-k{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.sp-k span{font-family:"Noto Serif SC",serif;letter-spacing:.02em;margin-left:8px}
+.sp-hint{font-size:12.5px;line-height:1.85;color:var(--ink-2);margin:10px 0 14px}
+.sp-reveal{width:100%;padding:13px;border:1px solid var(--ink);background:transparent;color:var(--ink);font-size:13px;letter-spacing:.08em;cursor:pointer;transition:.18s}
+.sp-reveal:hover{background:var(--ink);color:var(--paper-2)}
+.sp-sent{font-size:18.5px;line-height:1.65;margin:14px 0 12px;padding-left:12px;border-left:2px solid var(--accent);font-style:italic}
+.sp-act{display:flex;gap:6px;flex-wrap:wrap}
+.sp-btn{padding:6px 10px;border:1px solid var(--rule-strong);background:transparent;font-size:11.5px;color:var(--ink-2);cursor:pointer}
+.sp-btn:hover{border-color:var(--ink);color:var(--ink)}
+.sp-parts{margin-top:16px;border-top:1px solid var(--rule);padding-top:12px}
+.sp-grp{margin-bottom:12px}
+.sp-grp b{display:block;font-size:10.5px;letter-spacing:.14em;font-family:"IBM Plex Mono",monospace;color:var(--ink-3);text-transform:uppercase;font-weight:400;margin-bottom:6px}
+.sp-chip{display:inline-block;margin:0 5px 5px 0;padding:3px 8px;border:1px solid var(--rule);font-size:12px;color:var(--ink-2);cursor:pointer;background:rgba(255,255,255,.32)}
+.sp-chip:hover{border-color:var(--accent);color:var(--accent)}
+.sp-chipt{font-weight:400}
+.sp-play{display:inline-block;margin-left:7px;padding-left:7px;border-left:1px solid var(--rule);color:var(--ink-3);font-style:normal;font-size:10px;letter-spacing:.06em}
+.sp-play:hover{color:var(--accent)}
+.sp-note{font-size:11.5px;line-height:1.8;color:var(--ink-3);margin:12px 0 0}
+.sp-tip{font-size:11px;line-height:1.7;color:var(--ink-3);margin:0 0 10px}
+
+/* 拼句台 */
+.sp-k2{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);margin-bottom:7px}
+.sp-slot{min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:8px 9px;border:1px dashed var(--rule-strong);background:rgba(255,255,255,.28)}
+.sp-ph{font-size:11.5px;color:var(--ink-3);letter-spacing:.02em}
+.sp-piece{padding:2px 7px;border:1px solid var(--rule);background:var(--paper-2);font-size:12.5px;cursor:pointer}
+.sp-piece:hover{border-color:var(--accent);color:var(--accent)}
+.sp-piece i{font-style:normal;color:var(--ink-3);margin-left:5px;font-size:10px}
+.sp-build-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sp-check{font-size:11.5px;line-height:1.75;color:var(--ink-2);margin:9px 0 0;min-height:18px}
+.sp-check b{color:var(--accent);font-weight:500}
+.empty-lex{padding:34px 0;color:var(--ink-3);font-size:13px;line-height:1.9}
+.empty-lex b{display:block;font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.18em;color:var(--ink-2);
+  margin-bottom:10px;text-transform:uppercase}
+
+/* ===== 遮罩 ===== */
+.overlay{
+  position:absolute;inset:0;background:rgba(25,26,22,.88);
+  display:flex;align-items:center;justify-content:center;padding:24px;z-index:5;
+}
+.overlay[hidden]{display:none}
+.ov-inner{width:min(340px,100%);text-align:center;color:var(--paper-2)}
+.ov-title{font-size:15px;letter-spacing:.03em;margin-bottom:6px}
+.ov-sub{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.08em;color:rgba(245,242,233,.55);
+  min-height:14px;word-break:break-all;line-height:1.7}
+.bar{height:2px;background:rgba(245,242,233,.18);margin-top:16px;overflow:hidden}
+.bar i{display:block;height:100%;width:0%;background:var(--accent);transition:width .3s ease}
+.bar.indet i{width:35%;animation:sweep 1.4s ease-in-out infinite}
+@keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.ov-close{margin-top:18px;background:none;border:1px solid rgba(245,242,233,.4);color:var(--paper-2);
+  font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.16em;padding:7px 14px;cursor:pointer;text-transform:uppercase}
+
+/* ===== 提示 ===== */
+.notice{
+  margin-top:14px;padding:11px 14px;border:1px solid var(--accent);
+  font-size:12.5px;line-height:1.75;color:var(--ink-2);display:none
+}
+.notice.on{display:block}
+.notice b{color:var(--accent);font-weight:500}
+
+/* ===== 响应式 ===== */
+@media (max-width:1080px){
+  .layout{display:block;width:auto;max-width:none;height:auto;background:none;border:0;box-shadow:none;overflow:visible}
+  .lex-col{flex:none;border-left:0;border-top:1px solid var(--ink);padding:24px 20px 40px;height:auto;overflow:visible}
+  .stage-col{border:0;box-shadow:none;background:none;padding:16px 20px 10px;margin:0 auto;max-width:100%}
+  .masthead{padding:18px 20px 14px;flex-direction:column;align-items:flex-start;gap:12px}
+  .mast-meta{text-align:left}
+  .toolbar{gap:18px;padding:12px 20px}
+  .toolbar .actions{width:100%}
+  .toolbar .actions .btn{flex:1;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+
+/* ==========================================================================
+   手机版：单列、拍照优先、结果像聊天里的卡片
+   ========================================================================== */
+.mbar{display:none}
+
+@media (max-width: 820px){
+  body{padding:0 0 env(safe-area-inset-bottom)}
+  .masthead{padding:calc(12px + env(safe-area-inset-top)) 14px 10px;align-items:center;gap:10px;
+    position:sticky;top:0;z-index:40;background:rgba(230,228,219,.94);backdrop-filter:blur(8px)}
+  .masthead .mast-meta{display:none}
+  .brand{gap:3px}
+  .brand-line{font-size:9px;letter-spacing:.14em}
+  .masthead h1{font-size:19px;line-height:1.2}
+  .masthead h1 em{display:none}
+
+  .layout{display:block}
+
+  /* 照片卡片 */
+  .stage-col{padding:10px 12px 0}
+  .frame{border-radius:16px;border-color:rgba(25,26,22,.28)}
+  .frame .tick{display:none}
+  .dropzone{padding:30px 16px 26px}
+  .dropzone .glyph{width:38px;height:38px;margin-bottom:12px}
+  .dz-eyebrow{font-size:9px}
+  .dz-title{font-size:15px;line-height:1.5}
+  .dz-title span{font-size:12px;line-height:1.55;margin-top:6px}
+  .dz-actions{flex-direction:column;gap:9px;width:100%;margin-top:16px}
+  .dz-actions .btn{width:100%;justify-content:center;padding:15px 12px;font-size:12px}
+  .dz-note{font-size:10px;margin-top:10px}
+  .dz-sample{font-size:10.5px}
+
+  /* 提示条 + 捕获信息 */
+  .tap-row{padding:10px 2px 0;gap:8px}
+  .tap-note{font-size:9.5px;line-height:1.5;flex:1 1 100%}
+  .tap-toggle{font-size:9.5px;padding:4px 10px 4px 6px}
+  .caption{font-size:9.5px;padding:8px 2px 0;letter-spacing:.02em}
+  .caption i.dot{margin:0 5px}
+
+  /* 桌面的那排设置收起来，改用底部两个大按钮 */
+  .toolbar-dock{display:none}
+  body{padding-bottom:0}
+  .notice{margin:10px 0 0;font-size:11.5px;line-height:1.6}
+
+  /* 词条区：变成结果卡片 */
+  .lex-col{border-left:none;border-top:1px solid var(--rule-strong);
+    padding:16px 14px calc(96px + env(safe-area-inset-bottom));margin-top:14px;
+    background:none}
+  .lex-head{margin-bottom:10px}
+  .lex-title{font-size:13px}
+  .entry{padding:13px 2px;grid-template-columns:22px minmax(0,1fr);gap:0 8px}
+  .entry .w{font-size:19px}
+  .empty-lex{font-size:11.5px;line-height:1.75}
+
+  /* 底部常驻动作条 */
+  .mbar{
+    display:flex;gap:10px;position:fixed;left:0;right:0;bottom:0;z-index:50;
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(230,228,219,0),rgba(230,228,219,.96) 26%);
+    border-top:1px solid rgba(25,26,22,.12);
+  }
+  .mbar button{
+    flex:1;font-family:"IBM Plex Mono",Consolas,monospace;font-size:11px;letter-spacing:.1em;
+    text-transform:uppercase;padding:14px 10px;border-radius:12px;border:1px solid var(--rule-strong);
+    background:var(--paper-2);color:var(--ink);cursor:pointer;
+  }
+  .mbar button.primary{background:var(--ink);color:var(--paper-2);border-color:var(--ink)}
+  .mbar button:disabled{opacity:.4}
+}
+/* ===== 自测模式：先把答案遮住，自己说，再核对 ===== */
+.quizbar{
+  margin:10px 0 2px;padding:9px 11px;border-left:2px solid var(--accent);
+  background:rgba(168,51,31,.045)
+}
+.quizbar .qb-txt{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;font-weight:600;
+  letter-spacing:.12em;color:var(--accent);text-transform:uppercase;white-space:nowrap}
+.qb-row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.qb-btns{display:flex;gap:6px;margin-left:auto}
+.quizbar .qb-sub{margin-top:5px;font-size:12px;color:var(--ink-2);line-height:1.55}
+.qb-type{margin-top:8px}
+.qb-type input{
+  width:100%;box-sizing:border-box;border:1px solid var(--rule-strong);background:#FBF9F2;
+  font-family:Newsreader,Georgia,serif;font-size:16px;padding:7px 9px;color:var(--ink);outline:none
+}
+.qb-type input:focus{border-color:var(--accent)}
+.qb-feed{margin-top:6px;font-size:12px;color:var(--ink-2);line-height:1.5}
+.qb-feed:empty{display:none}
+.qb-feed.ok{color:#4B7A57}
+.qb-feed.no{color:var(--accent)}
+.qb-btn{
+  background:none;border:1px solid var(--rule-strong);cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-2);padding:4px 8px;white-space:nowrap
+}
+.qb-btn:hover{color:var(--accent);border-color:var(--accent)}
+.qb-btn.on{background:var(--accent);border-color:var(--accent);color:#F5F2E9}
+.mask{
+  background:none;border:0;padding:0;cursor:pointer;text-align:left;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:12px;letter-spacing:.08em;
+  color:var(--ink-3);border-bottom:1px dashed var(--rule-strong);line-height:1.9
+}
+.mask:hover{color:var(--accent);border-bottom-color:var(--accent)}
+/* 自测遮住态：每一条自带一格输入框，想到什么就打什么，回车核对 */
+.qin{
+  flex:1 1 auto;min-width:0;background:transparent;border:0;border-bottom:1px solid var(--rule-strong);
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:12.5px;letter-spacing:.02em;
+  color:var(--ink);padding:3px 2px 5px;outline:none;border-radius:0;
+}
+.qin::placeholder{color:var(--ink-3);font-size:10.5px;letter-spacing:.06em;opacity:.75}
+.qin:focus{border-bottom-color:var(--accent)}
+.qcheck{
+  flex:none;background:none;border:1px solid var(--rule-strong);cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.1em;
+  color:var(--ink-2);padding:4px 8px;white-space:nowrap;transition:.15s;
+}
+.qcheck:hover{border-color:var(--ink);color:var(--ink)}
+.qpeek{
+  flex:none;background:none;border:0;cursor:pointer;padding:0 0 1px;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.1em;
+  color:var(--ink-3);border-bottom:1px dashed var(--rule-strong);white-space:nowrap;
+}
+.qpeek:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.entry.qbad .qin{border-bottom-color:var(--accent)}
+.qmsg{
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.02em;
+  color:var(--accent);margin-top:7px;line-height:1.5;
+}
+.mask-line{flex:1;min-width:30px;height:1px;margin-top:3px;opacity:.5;
+  background-image:linear-gradient(to right,var(--rule-strong) 0 3px,transparent 3px 8px);
+  background-size:8px 1px;background-repeat:repeat-x}
+.entry.masked{padding:12px 0}
+.entry.masked .idx{color:var(--ink-3)}
+/* ===== 错题本 + 揭答案后的追问 ===== */
+.lex-head-r{display:flex;align-items:flex-end;gap:12px}
+.wrong-btn{background:none;border:1px solid var(--rule-strong);cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.1em;
+  color:var(--ink-2);padding:5px 8px;margin-bottom:2px;white-space:nowrap}
+.wrong-btn:hover{border-color:var(--accent);color:var(--accent)}
+.wrong-btn b{color:var(--accent);font-weight:600}
+.wrong-pane{margin:12px 0 4px;border:1px solid var(--rule-strong);background:rgba(255,255,255,.5);padding:12px 13px}
+.wp-head{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.wp-k{font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink-3);margin-right:auto}
+.wp-k b{color:var(--accent);font-weight:600}
+.wp-btn{background:none;border:0;cursor:pointer;padding:0 0 1px;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.08em;
+  color:var(--ink-3);border-bottom:1px dashed var(--rule-strong)}
+.wp-btn:hover{color:var(--accent);border-color:var(--accent)}
+.wp-list{max-height:260px;overflow-y:auto}
+.wp-item{display:flex;gap:9px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--rule)}
+.wp-item:last-child{border-bottom:0}
+.wp-w{font-family:Newsreader,Georgia,serif;font-size:16px;background:none;border:0;padding:0;cursor:pointer;color:var(--ink)}
+.wp-w:hover{color:var(--accent)}
+.wp-i{font-family:"Charis SIL",serif;font-size:11px;color:var(--ink-3)}
+.wp-z{font-size:11.5px;color:var(--ink-3);margin-left:auto;white-space:nowrap}
+.wp-del{background:none;border:0;cursor:pointer;color:var(--ink-3);font-size:12px;padding:0 2px}
+.wp-del:hover{color:var(--accent)}
+.wp-tip{font-size:10.5px;line-height:1.7;color:var(--ink-3);margin:9px 0 0}
+.qask{margin-top:8px;padding:8px 10px;border-left:2px solid var(--ink-3);
+  background:rgba(25,26,22,.035);display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  grid-column:1 / -1;margin-left:0}
+.qask span{flex:none;font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.06em;
+  color:var(--ink-2);white-space:nowrap}
+.qask button{background:none;border:1px solid var(--rule-strong);cursor:pointer;padding:3px 8px;
+  font-family:"Noto Serif SC",serif;font-size:11.5px;color:var(--ink-2);white-space:nowrap}
+.qask button:hover{border-color:var(--accent);color:var(--accent)}
+.qask button.done{border-color:#3A6B3A;color:#3A6B3A}
+*[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- ===== 报头 ===== -->
+<header class="masthead">
+  <div class="brand">
+    <div class="brand-line"><i class="brand-mark"></i>Lens Lexicon · 照片词条本</div>
+    <h1>镜头词条<em>把身边的东西叫出英文名</em></h1>
+  </div>
+  <div class="mast-meta">
+    <b>MODEL</b> 云端命名 · 本机 DETR 备用　　<b>PRIVACY</b> 云端模式会把照片发给模型服务
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ===== 左：照片台 ===== -->
+  <section class="stage-col">
+    <div class="frame is-empty" id="frame">
+      <span class="tick tl"></span><span class="tick tr"></span>
+      <span class="tick bl"></span><span class="tick br"></span>
+
+      <div class="dropzone" id="dropzone">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="square">
+          <path d="M3 7.5h4l1.6-2h6.8l1.6 2h4v12H3z"></path>
+          <circle cx="12" cy="13" r="3.6"></circle>
+        </svg>
+        <div class="dz-eyebrow">Step 01 — Capture</div>
+        <div class="dz-title">拍一张，或者把照片拖进来
+          <span>模型会在画面里找出物体，把英文直接标在它身上</span>
+        </div>
+        <div class="dz-actions">
+          <button class="btn btn--solid" id="btnPick">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 18V6h16v12z"></path><path d="M4 15l4.5-4 3.5 3 3-2.5L20 15"></path></svg>
+            选择照片
+          </button>
+          <button class="btn" id="btnCamera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 7.5h4l1.6-2h6.8l1.6 2h4v12H3z"></path><circle cx="12" cy="13" r="3.4"></circle></svg>
+            手机拍照
+          </button>
+        </div>
+        <div class="dz-note">支持 JPG / PNG / WebP，也可以直接 Ctrl+V 粘贴</div>
+        <button class="dz-sample" id="btnSample">没有照片？先用一张示例试试</button>
+      </div>
+
+      <canvas id="canvas" hidden></canvas>
+
+      <div class="overlay" id="overlay" hidden>
+        <div class="ov-inner">
+          <div class="ov-title" id="ovTitle">正在加载识别模型</div>
+          <div class="ov-sub" id="ovSub">首次约 41 MB，之后浏览器会缓存</div>
+          <div class="bar" id="ovBar"><i id="ovFill"></i></div>
+          <button class="ov-close" id="ovClose" hidden>关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings" id="settingsPanel" hidden>
+      <div class="set-row">
+        <div class="set-label">识别方式</div>
+        <div class="seg" id="modeSeg">
+          <button class="seg-btn on" data-mode="cloud">云端命名</button>
+          <button class="seg-btn" data-mode="local">本机检测</button>
+        </div>
+        <button class="pill" id="cloudState" type="button">检查中…</button>
+      </div>
+      <div class="set-row">
+        <div class="set-label">识别阈值 <b id="thVal">0.45</b></div>
+        <input type="range" id="threshold" min="20" max="95" value="45" step="5">
+        <span class="set-note">只有本机模式用得上</span>
+      </div>
+      <div class="set-row">
+        <label class="switch">
+          <input type="checkbox" id="showZh">
+          <span class="track"></span><span class="txt">标注中文</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" id="dedupe" checked>
+          <span class="track"></span><span class="txt">同词只标一次</span>
+        </label>
+        <button class="btn" id="btnReset">换一张</button>
+      </div>
+      <div class="set-row">
+        <div class="set-label">手机</div>
+        <div class="lan-hint" id="lanHint">同一 WiFi 下用手机打开时会显示地址</div>
+      </div>
+    </div>
+
+
+    <div class="notice" id="notice"></div>
+
+    <input type="file" id="filePick" accept="image/*" hidden>
+    <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+  </section>
+
+  <!-- 手机版底部动作条 -->
+  <div class="mbar" id="mbar">
+    <button class="primary" id="mShoot">拍照</button>
+    <button id="mAlbum">相册</button>
+    <button id="mExport" disabled>导出</button>
+  </div>
+
+  <!-- ===== 右：词条 ===== -->
+  <aside class="lex-col">
+    <div class="lex-head">
+      <div class="lex-title">Lexicon<span>词条</span></div>
+      <div class="lex-head-r">
+        <button class="wrong-btn" id="wrongBtn" hidden>错题 <b id="wrongN">0</b></button>
+        <div class="lex-total" id="lexTotal">0<small>entries</small></div>
+      </div>
+    </div>
+
+    <!-- 照片的信息（拍于什么时候、认出几个）+ 点图查词开关，都挪到右栏顶上：
+         照片那一块只留图，能多占一截竖向空间；这两行本来就是给右栏用的注解。 -->
+    <div class="caption">
+      <div><b id="capLeft">Specimen —　等待影像</b></div>
+      <div id="capRight">0 个物体<i class="dot"></i>0 个词</div>
+    </div>
+
+    <div class="tap-row" id="tapRow" hidden>
+      <button class="tap-toggle" id="tapToggle" aria-pressed="false" title="打开后，点画面空白处会单独识别那个东西">
+        <i class="sw"></i><span>点图查词</span>
+      </button>
+      <span class="tap-note" id="tapHint">现在是关闭状态：点画面上的标注只朗读，不会触发识别。</span>
+    </div>
+
+    <div class="wrong-pane" id="wrongPane" hidden>
+      <div class="wp-head">
+        <span class="wp-k">错题本 · <b id="wpCount">0</b></span>
+        <button class="wp-btn" id="wpExport">导出 txt</button>
+        <button class="wp-btn" id="wpClose">收起</button>
+      </div>
+      <div class="wp-list" id="wpList"></div>
+      <p class="wp-tip">点「答案」时说不会的词都进这里；跨照片累积，存在本机。导出的 txt 里还带着「看不准」的反馈清单。</p>
+    </div>
+
+    <div class="quizbar" id="quizBar" hidden>
+      <div class="qb-row">
+        <span class="qb-txt">先自己说</span>
+        <span class="qb-btns">
+          <button class="qb-btn" id="quizFrames" aria-pressed="false">全部框</button>
+          <button class="qb-btn" id="quizToggleAll">全部揭开</button>
+        </span>
+      </div>
+      <div class="qb-sub">每一条前面都有一个输入框，对着图上那个编号想到什么就打进去，回车核对；实在想不出，空着点「核对」直接看答案。鼠标停在某一条上，左边会亮出它框住的那块。<br>觉得某一框指得不对：双击图上那个编号就行，记一笔，不用你动手改。</div>
+      <div class="qb-feed" id="quizFeed"></div>
+    </div>
+
+    <div class="lex-filter" id="filters">
+      <button class="filter-btn on" data-filter="all">全部</button>
+      <button class="filter-btn" data-filter="saved">已收藏 <span id="savedNum">0</span></button>
+    </div>
+
+    <div class="sent-pane" id="sentPane" hidden>
+      <div class="sp-k">One sentence<span>先说 · 再拼 · 后对照</span></div>
+      <p class="sp-hint">看图，先用你自己的话把这一幅画面说出口。然后把下面三排零件按顺序点进来，拼成你那一句：什么东西、在做什么、什么样子。拼不动了，再看参考句。</p>
+
+      <div class="sp-k2">Your sentence</div>
+      <div class="sp-slot" id="spSlot"><span class="sp-ph">按顺序点下面的零件</span></div>
+      <div class="sp-build-act">
+        <button class="sp-btn" id="spSay">念我这一句</button>
+        <button class="sp-btn" id="spUndo">删一个</button>
+        <button class="sp-btn" id="spClear">清空</button>
+      </div>
+      <p class="sp-check" id="spCheck"></p>
+
+      <div class="sp-parts" id="spParts"></div>
+
+      <button class="sp-reveal" id="spReveal">看参考句</button>
+      <div class="sp-body" id="spBody" hidden>
+        <p class="sp-sent" id="spSent"></p>
+        <div class="sp-act">
+          <button class="sp-btn" id="spSpeak">听一遍</button>
+          <button class="sp-btn" id="spSpeakSlow">慢速</button>
+          <button class="sp-btn" id="spAgain">换一句话</button>
+        </div>
+        <p class="sp-note">这只是模型的一种写法，不是标准答案。你自己那句能让人听懂，就已经对了。</p>
+      </div>
+    </div>
+
+    <ul class="entries" id="entries"></ul>
+
+    <div class="empty-lex" id="emptyLex">
+      <b>No entries yet</b>
+      照片里出现的物体会在这里排成词条：音标、词性、意思、一句例句。<br>
+      点词头可以听发音，点右侧星标把它加进收藏。
+    </div>
+  </aside>
+</main>
+<div class="toolbar-dock" id="toolbarDock">
+    <div class="toolbar" id="toolbar">
+      <div class="steps" id="stepBar">
+        <button class="step on" data-scene="objects">
+          <i>01</i><span>东西</span><em id="stepObj">0 / 0</em>
+        </button>
+        <span class="step-line"></span>
+        <button class="step locked" data-scene="actions" disabled>
+          <i>02</i><span>动作</span><em>先过 01</em>
+        </button>
+        <span class="step-line"></span>
+        <button class="step locked" data-scene="adjectives" disabled>
+          <i>03</i><span>形容</span><em>先过 02</em>
+        </button>
+        <span class="step-line"></span>
+        <button class="step locked" data-scene="sentence" disabled>
+          <i>04</i><span>说一句</span><em>先过 03</em>
+        </button>
+      </div>
+      <div class="tb-side">
+        <label class="switch sw-quiz">
+          <input type="checkbox" id="quizMode" checked>
+          <span class="track"></span><span class="txt">自测</span>
+        </label>
+        <button class="tb-btn" id="btnSettings" aria-expanded="false">设置</button>
+        <button class="btn btn--solid tb-export" id="btnExport" disabled>导出</button>
+      </div>
+    </div>
+</div>
+<script>
+/* ==========================================================================
+   镜头词条 · LENS LEXICON
+   纯前端：transformers.js + DETR-ResNet50（COCO 80 类），浏览器内推理
+   ========================================================================== */
+
+/* ---------- 1. 词库：COCO 80 类 ---------- */
+const DICT = {
+  "person":       { w:"person",        ipa:"/ˈpɜːrsn/",        pos:"n.", zh:"人",          eg:"One person is sitting by the window." },
+  "bicycle":      { w:"bicycle",       ipa:"/ˈbaɪsɪkl/",       pos:"n.", zh:"自行车",      eg:"She rides a bicycle to class." },
+  "car":          { w:"car",           ipa:"/kɑːr/",           pos:"n.", zh:"汽车",        eg:"The car is parked outside." },
+  "motorcycle":   { w:"motorcycle",    ipa:"/ˈmoʊtərsaɪkl/",   pos:"n.", zh:"摩托车",      eg:"A motorcycle sped past us." },
+  "airplane":     { w:"airplane",      ipa:"/ˈerpleɪn/",       pos:"n.", zh:"飞机",        eg:"The airplane is taking off." },
+  "bus":          { w:"bus",           ipa:"/bʌs/",            pos:"n.", zh:"公交车",      eg:"I take the bus every morning." },
+  "train":        { w:"train",         ipa:"/treɪn/",          pos:"n.", zh:"火车",        eg:"The train leaves at seven." },
+  "truck":        { w:"truck",         ipa:"/trʌk/",           pos:"n.", zh:"卡车",        eg:"A truck is blocking the road." },
+  "boat":         { w:"boat",          ipa:"/boʊt/",           pos:"n.", zh:"小船",        eg:"We rowed the boat across the lake." },
+  "traffic light":{ w:"traffic light", ipa:"/ˈtræfɪk laɪt/",   pos:"n.", zh:"红绿灯",      eg:"Wait for the traffic light to turn green." },
+  "fire hydrant": { w:"fire hydrant",  ipa:"/ˈfaɪər haɪdrənt/",pos:"n.", zh:"消防栓",      eg:"Don't park in front of the fire hydrant." },
+  "stop sign":    { w:"stop sign",     ipa:"/ˈstɑːp saɪn/",    pos:"n.", zh:"停车标志",    eg:"The car stopped at the stop sign." },
+  "parking meter":{ w:"parking meter", ipa:"/ˈpɑːrkɪŋ miːtər/",pos:"n.", zh:"停车计时器",  eg:"Put a coin in the parking meter." },
+  "bench":        { w:"bench",         ipa:"/bentʃ/",          pos:"n.", zh:"长椅",        eg:"He is reading on a bench." },
+  "bird":         { w:"bird",          ipa:"/bɜːrd/",          pos:"n.", zh:"鸟",          eg:"A bird landed on the branch." },
+  "cat":          { w:"cat",           ipa:"/kæt/",            pos:"n.", zh:"猫",          eg:"The cat is sleeping on the chair." },
+  "dog":          { w:"dog",           ipa:"/dɔːɡ/",           pos:"n.", zh:"狗",          eg:"My dog waits by the door." },
+  "horse":        { w:"horse",         ipa:"/hɔːrs/",          pos:"n.", zh:"马",          eg:"The horse ran across the field." },
+  "sheep":        { w:"sheep",         ipa:"/ʃiːp/",           pos:"n.", zh:"绵羊",        eg:"A sheep is grazing on the hill." },
+  "cow":          { w:"cow",           ipa:"/kaʊ/",            pos:"n.", zh:"奶牛",        eg:"The cow is standing in the shade." },
+  "elephant":     { w:"elephant",      ipa:"/ˈelɪfənt/",       pos:"n.", zh:"大象",        eg:"An elephant has a long trunk." },
+  "bear":         { w:"bear",          ipa:"/ber/",            pos:"n.", zh:"熊",          eg:"We saw a bear near the river." },
+  "zebra":        { w:"zebra",         ipa:"/ˈziːbrə/",        pos:"n.", zh:"斑马",        eg:"The zebra has black and white stripes." },
+  "giraffe":      { w:"giraffe",       ipa:"/dʒəˈræf/",        pos:"n.", zh:"长颈鹿",      eg:"A giraffe can reach the top leaves." },
+  "backpack":     { w:"backpack",      ipa:"/ˈbækpæk/",        pos:"n.", zh:"双肩包",      eg:"My laptop is in the backpack." },
+  "umbrella":     { w:"umbrella",      ipa:"/ʌmˈbrelə/",       pos:"n.", zh:"雨伞",        eg:"Take an umbrella; it's going to rain." },
+  "handbag":      { w:"handbag",       ipa:"/ˈhændbæɡ/",       pos:"n.", zh:"手提包",      eg:"Her handbag is on the table." },
+  "tie":          { w:"tie",           ipa:"/taɪ/",            pos:"n.", zh:"领带",        eg:"He wore a blue tie to the interview." },
+  "suitcase":     { w:"suitcase",      ipa:"/ˈsuːtkeɪs/",      pos:"n.", zh:"行李箱",      eg:"My suitcase is already packed." },
+  "frisbee":      { w:"frisbee",       ipa:"/ˈfrɪzbi/",        pos:"n.", zh:"飞盘",        eg:"They are throwing a frisbee on the lawn." },
+  "skis":         { w:"skis",          ipa:"/skiːz/",          pos:"n.", zh:"滑雪板",      eg:"His skis are leaning against the wall." },
+  "snowboard":    { w:"snowboard",     ipa:"/ˈsnoʊbɔːrd/",     pos:"n.", zh:"单板滑雪板",  eg:"She rented a snowboard for the day." },
+  "sports ball":  { w:"ball",          ipa:"/bɔːl/",           pos:"n.", zh:"球",          eg:"He kicked the ball across the field." },
+  "kite":         { w:"kite",          ipa:"/kaɪt/",           pos:"n.", zh:"风筝",        eg:"The kids are flying a kite." },
+  "baseball bat": { w:"baseball bat",  ipa:"/ˈbeɪsbɔːl bæt/",  pos:"n.", zh:"棒球棒",      eg:"He swung the baseball bat." },
+  "baseball glove":{ w:"baseball glove",ipa:"/ˈbeɪsbɔːl ɡlʌv/",pos:"n.", zh:"棒球手套",    eg:"The catcher put on his baseball glove." },
+  "skateboard":   { w:"skateboard",    ipa:"/ˈskeɪtbɔːrd/",    pos:"n.", zh:"滑板",        eg:"He rides his skateboard to school." },
+  "surfboard":    { w:"surfboard",     ipa:"/ˈsɜːrfbɔːrd/",    pos:"n.", zh:"冲浪板",      eg:"She carried her surfboard to the beach." },
+  "tennis racket":{ w:"tennis racket", ipa:"/ˈtenɪs rækɪt/",   pos:"n.", zh:"网球拍",      eg:"My tennis racket needs new strings." },
+  "bottle":       { w:"bottle",        ipa:"/ˈbɑːtl/",         pos:"n.", zh:"瓶子",        eg:"There is a bottle of water on the desk." },
+  "wine glass":   { w:"wine glass",    ipa:"/ˈwaɪn ɡlæs/",     pos:"n.", zh:"高脚杯",      eg:"He raised his wine glass." },
+  "cup":          { w:"cup",           ipa:"/kʌp/",            pos:"n.", zh:"杯子",        eg:"She poured tea into a cup." },
+  "fork":         { w:"fork",          ipa:"/fɔːrk/",          pos:"n.", zh:"叉子",        eg:"Use a fork for the salad." },
+  "knife":        { w:"knife",         ipa:"/naɪf/",           pos:"n.", zh:"刀",          eg:"Be careful with that knife." },
+  "spoon":        { w:"spoon",         ipa:"/spuːn/",          pos:"n.", zh:"勺子",        eg:"Stir the coffee with a spoon." },
+  "bowl":         { w:"bowl",          ipa:"/boʊl/",           pos:"n.", zh:"碗",          eg:"There is rice in the bowl." },
+  "banana":       { w:"banana",        ipa:"/bəˈnænə/",        pos:"n.", zh:"香蕉",        eg:"I eat a banana before running." },
+  "apple":        { w:"apple",         ipa:"/ˈæpl/",           pos:"n.", zh:"苹果",        eg:"They shared an apple after lunch." },
+  "sandwich":     { w:"sandwich",      ipa:"/ˈsænwɪtʃ/",       pos:"n.", zh:"三明治",      eg:"I made a sandwich for lunch." },
+  "orange":       { w:"orange",        ipa:"/ˈɔːrɪndʒ/",      pos:"n.", zh:"橙子",        eg:"She peeled an orange." },
+  "broccoli":     { w:"broccoli",      ipa:"/ˈbrɑːkəli/",      pos:"n.", zh:"西兰花",      eg:"Steam the broccoli for five minutes." },
+  "carrot":       { w:"carrot",        ipa:"/ˈkærət/",         pos:"n.", zh:"胡萝卜",      eg:"The rabbit is eating a carrot." },
+  "hot dog":      { w:"hot dog",       ipa:"/ˈhɑːt dɔːɡ/",     pos:"n.", zh:"热狗",        eg:"He bought a hot dog at the stand." },
+  "pizza":        { w:"pizza",         ipa:"/ˈpiːtsə/",        pos:"n.", zh:"披萨",        eg:"We ordered a pizza for dinner." },
+  "donut":        { w:"donut",         ipa:"/ˈdoʊnʌt/",        pos:"n.", zh:"甜甜圈",      eg:"The donut is covered in sugar." },
+  "cake":         { w:"cake",          ipa:"/keɪk/",           pos:"n.", zh:"蛋糕",        eg:"She baked a cake for his birthday." },
+  "chair":        { w:"chair",         ipa:"/tʃer/",           pos:"n.", zh:"椅子",        eg:"Pull up a chair and sit down." },
+  "couch":        { w:"couch",         ipa:"/kaʊtʃ/",          pos:"n.", zh:"沙发",        eg:"The cat is asleep on the couch." },
+  "potted plant": { w:"potted plant",  ipa:"/ˈpɑːtɪd plænt/",  pos:"n.", zh:"盆栽",        eg:"The potted plant needs more sunlight." },
+  "bed":          { w:"bed",           ipa:"/bed/",            pos:"n.", zh:"床",          eg:"Make your bed before you leave." },
+  "dining table": { w:"dining table",  ipa:"/ˈdaɪnɪŋ teɪbl/",  pos:"n.", zh:"餐桌",        eg:"Dinner is on the dining table." },
+  "toilet":       { w:"toilet",        ipa:"/ˈtɔɪlət/",        pos:"n.", zh:"马桶",        eg:"The toilet is at the end of the hall." },
+  "tv":           { w:"television",    ipa:"/ˈtelɪvɪʒn/",      pos:"n.", zh:"电视",        eg:"Turn off the television before bed." },
+  "laptop":       { w:"laptop",        ipa:"/ˈlæptɑːp/",       pos:"n.", zh:"笔记本电脑",  eg:"My laptop battery is almost dead." },
+  "mouse":        { w:"mouse",         ipa:"/maʊs/",           pos:"n.", zh:"鼠标",        eg:"The mouse needs a new battery." },
+  "remote":       { w:"remote control",ipa:"/rɪˈmoʊt kəntroʊl/",pos:"n.", zh:"遥控器",     eg:"Where is the remote control?" },
+  "keyboard":     { w:"keyboard",      ipa:"/ˈkiːbɔːrd/",      pos:"n.", zh:"键盘",        eg:"The keyboard is dusty." },
+  "cell phone":   { w:"cell phone",    ipa:"/ˈsel foʊn/",      pos:"n.", zh:"手机",        eg:"He checked his cell phone." },
+  "microwave":    { w:"microwave",     ipa:"/ˈmaɪkrəweɪv/",    pos:"n.", zh:"微波炉",      eg:"Heat the soup in the microwave." },
+  "oven":         { w:"oven",          ipa:"/ˈʌvn/",           pos:"n.", zh:"烤箱",        eg:"The oven is still hot." },
+  "toaster":      { w:"toaster",       ipa:"/ˈtoʊstər/",       pos:"n.", zh:"烤面包机",    eg:"The toaster burned my toast." },
+  "sink":         { w:"sink",          ipa:"/sɪŋk/",           pos:"n.", zh:"水槽",        eg:"The dishes are in the sink." },
+  "refrigerator": { w:"refrigerator",  ipa:"/rɪˈfrɪdʒəreɪtər/",pos:"n.", zh:"冰箱",        eg:"There is milk in the refrigerator." },
+  "book":         { w:"book",          ipa:"/bʊk/",            pos:"n.", zh:"书",          eg:"This book changed how I study." },
+  "clock":        { w:"clock",         ipa:"/klɑːk/",          pos:"n.", zh:"时钟",        eg:"The clock on the wall is slow." },
+  "vase":         { w:"vase",          ipa:"/veɪs/",           pos:"n.", zh:"花瓶",        eg:"She put the flowers in a vase." },
+  "scissors":     { w:"scissors",      ipa:"/ˈsɪzərz/",        pos:"n.", zh:"剪刀",        eg:"Cut the paper with scissors." },
+  "teddy bear":   { w:"teddy bear",    ipa:"/ˈtedi ber/",      pos:"n.", zh:"泰迪熊",      eg:"The child sleeps with a teddy bear." },
+  "hair drier":   { w:"hair dryer",    ipa:"/ˈher draɪər/",    pos:"n.", zh:"吹风机",      eg:"Dry your hair with a hair dryer." },
+  "toothbrush":   { w:"toothbrush",    ipa:"/ˈtuːθbrʌʃ/",      pos:"n.", zh:"牙刷",        eg:"Replace your toothbrush every three months." }
+};
+
+/* ---------- 2. 常量 ---------- */
+const TRANSFORMERS_VER = "3.7.5";
+const TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@" + TRANSFORMERS_VER + "/dist/transformers.min.js";
+const WASM_PATH = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@" + TRANSFORMERS_VER + "/dist/";
+const MODEL_ID = "Xenova/detr-resnet-50";
+const SAMPLE_URL = "https://aka.doubaocdn.com/s/KOOOVowe4i";
+const SAVED_KEY = "lens-lexicon.saved.v1";
+const MODE_KEY = "lens-lexicon.mode.v1";
+/* 云端命名：走本地代理（server.py）转发到视觉模型，避开浏览器跨域 */
+const CLOUD_BASE = (location.protocol === "http:" || location.protocol === "https:") ? "" : "http://127.0.0.1:8787";
+const CLOUD_PROMPT = [
+  "这是一张日常照片，我在给英语学习者做标注，请他学会身边每样东西的英文名。",
+  "任务：找出画面里所有能叫出名字的东西，14–18 个，宁多勿少。大件（楼、车、桌、人）和容易被忽略的小件（杯子、盖子、勺子、插座、塑料袋、招牌上的字、挂着的毛巾）都要。",
+  "命名规则：每个只给 1–2 个单词的常用英文名词（最多 3 个），核心名词放在最后：要 hand 不要 person's hands；要 lid 不要 the metal lid of the pot；要 bottle 不要 bottle of green liquid。",
+  "不要写颜色、材质、所属、数量这类修饰，除非不写就分不清（plastic cup 可以）。名称里不要出现括号、斜杠或补充说明。中文名 2–5 个字。",
+  "同一类东西只列一次，后面的不要重复：画面里有五个人，就只写一次 person，不要再写 pedestrian、man、woman。",
+  "位置：给这个物体的外框，必须把整个物体完整框住，不能只框到把手、按钮、标签这类局部。四个数依次是左、上、右、下，都用 0-1000 的整数（左上角是 0,0，右下角是 1000,1000）。框要贴住物体的外轮廓，宁紧勿松，但别把它切成两半。",
+  "输出格式要求：每一条必须有 en、zh、bbox 三个字段，字段名就是这几个小写字母，不要改名、不要嵌套。只输出 JSON 数组，不要任何解释：",
+  '[{"en":"steamer","zh":"蒸笼","bbox":[300,60,520,260]},{"en":"ladle","zh":"大勺","bbox":[600,430,760,560]}]'
+].join("");
+
+/* 第二步：练动词。只写这张图里真在发生的动作，否则就变成背动词表了 */
+const ACTION_PROMPT = [
+  "这是一张日常照片，我在带英语学习者练「用英文说画面里正在发生什么」。",
+  "任务：找出这张图里正在发生的动作，4–8 个。只写你确实看见的动作，不要罗列这张图里没有的一般动词。",
+  "写法：每个用现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping、holding、pouring、stirring、reaching for、leaning over。可以带一个宾语，宾语只能是画面里看得见的东西：picking up food、wiping the counter、holding a bag。",
+  "不要出现人名，不要写 is / are，不要写成句子，不要带两个以上的宾语。中文名给动作的意思，2–4 个字：夹取、擦拭、端着。",
+  "位置：给动作发生的那只手或那件工具的外框，框住动作真正发生的地方，不要框整个人。",
+  "输出格式：每一条必须有 en、zh、bbox 三个字段，字段名就是这几个小写字母，不要改名、不要嵌套。只输出 JSON 数组，不要解释：",
+  '[{"en":"picking up food","zh":"夹取食物","bbox":[300,60,520,260]},{"en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520]}]'
+].join("");
+
+/* 第二步：练形容词。只写看得见的特征，不写 beautiful / nice 这类空词 */
+const ADJ_PROMPT = [
+  "这是一张日常照片，我在带英语学习者练「用英文形容你看见的东西」。",
+  "任务：找出 6–10 个能从这张图里直接看出来的特征。",
+  "硬规则：每一条的第一个词必须是形容词（shiny、greasy、steaming、crumpled、empty、wet、stainless、plastic、chopped、spicy 这类），后面跟 1–2 个词说明形容的是什么：shiny counter、steaming pot、crumpled wrapper、green bottle、empty cup、greasy tray、chopped scallions。",
+  "只写一个名词、没有形容词的条目一律不要。想不出合适的形容词就别列它，宁少勿多。",
+  "优先挑描述状态、质地、温度的词：shiny、greasy、steaming、wet、dry、crumpled、empty、stacked、dirty、sticky、cracked、overflowing。颜色（red、green）和材质（plastic、metal）只在没有别的可说时才用，最多两条。",
+  "只看这张图里真实可见的特征。不要写 beautiful / nice / good 这类空形容词，也不要写看不出来的判断。",
+  "中文名给这个特征的意思，2–5 个字：发亮的台面、冒热气的锅、皱掉的包装纸。",
+  "位置：框住被形容的那个东西，不要框背景。",
+  "输出格式：每一条必须有 en、zh、bbox 三个字段，字段名就是这几个小写字母，不要改名、不要嵌套。只输出 JSON 数组，不要解释：",
+  '[{"en":"shiny counter","zh":"发亮的台面","bbox":[120,60,420,300]},{"en":"green bottle","zh":"绿色瓶子","bbox":[480,620,700,780]}]'
+].join("");
+
+const CLOUD_PROMPTS = { objects: CLOUD_PROMPT, actions: ACTION_PROMPT, adjectives: ADJ_PROMPT };
+
+/* 一次拍完要拿到全套：两路并发。
+   第一路：场景句（骨架，先不给用户看）+ 名词。第二路：动作 + 形容。
+   分开问是因为一次要二十来项时模型会凑数、框也会偷懒，分开问质量稳得多。 */
+const PROMPT_NOUN = [
+  "这是一张日常照片，我在给英语学习者做标注，请他学会身边每样东西的英文名。",
+  "先在心里看懂这张图在发生什么，然后做两件事：写一句场景句，再列出画面里的东西。",
+  "scene：一句完整、简单的英文，说清这张图里正在发生什么。不超过 14 个词，不要用从句。只写确实能看见的人和动作，不要猜。",
+  "items：10–12 个画面里看得见的物体或人。大件（楼、车、桌、人）和容易被忽略的小件（杯子、盖子、勺子、插座、塑料袋、招牌）都要。",
+  "命名规则：每个只给 1–2 个单词的常用英文名词（最多 3 个），核心名词放在最后：要 hand 不要 person's hands；要 lid 不要 the metal lid of the pot。",
+  "不要写颜色、材质、所属、数量这类修饰，除非不写就分不清（plastic cup 可以）。中文名 2–5 个字。",
+  "同一类东西只列一次：画面里有五个人，就只写一次 person。",
+  "位置：给这个物体的外框，四条边贴住它自己的边界，不要把背景、相邻的物体、它后面的楼或天一起框进来；被挡住的部分不要脑补，只框看得见的那一块。四个数依次是左、上、右、下，都用 0-1000 的整数。",
+  "输出格式：只输出一个 JSON 对象，顶层只有 scene 和 items 两个字段；items 里每一条必须有 en、zh、bbox。不要解释、不要 markdown 代码块：",
+  '{"scene":"A man is scraping dough at a stall.","items":[{"en":"steamer","zh":"蒸笼","bbox":[300,60,520,260]},{"en":"ladle","zh":"大勺","bbox":[600,430,760,560]}]}'
+].join("");
+
+const PROMPT_VERB_ADJ = [
+  "这是一张日常照片，我在带英语学习者练「用英文说画面里在发生什么、它是什么样」。",
+  "任务：给出 6–8 条，每一条都必须带 kind 字段，kind 只能是 v 或 a。",
+  "v（动作，3–4 条）：现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping the counter、holding a scraper。可以带一个画面里看得见的宾语。不要写 is / are，不要写成句子，不要带两个以上宾语。中文给动作的意思，2–4 个字。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
+  "a（形容，3–4 条）：写成「形容词 + 名词」：shiny counter、stacked bowls、steaming pot。优先挑状态、质地、温度；颜色和材质最多各一条。不要 beautiful / nice 这类空词。中文 2–5 个字。",
+  "三条硬规矩：1) 同一个东西不要重复报，已经说过的物体不要再拿它当 a 的主体；2) a 的框必须贴住那处特征本身，不许框整张桌子、整面墙，框比画面一半还大就是错的；3) 看不准的宁可不报，不要凑数。",
+  "每条 v 再带一个 agent 字段：写做这个动作的人或物，用画面里的英文名词；看不准就写空字符串。",
+  "输出格式：只输出 JSON 数组，每一条必须有 kind、en、zh、bbox。不要解释、不要 markdown 代码块：",
+  '[{"kind":"v","en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520],"agent":"man"},{"kind":"a","en":"shiny counter","zh":"发亮的台面","bbox":[120,60,420,300]}]'
+].join("");
+
+/* ---------- 3. 状态 ---------- */
+/* 鼠标最后停在哪：揭答案的时候拿它当"钉子"的坐标，防止列表高度一变就把框带跑 */
+let _mx = 0, _my = 0;
+const state = {
+  img: null,
+  objectUrl: null,
+  scene: "objects",        // objects 东西 / actions 动作 / adjectives 形容 / sentence 说一句
+  raw: [],
+  boxes: [],
+  allBoxes: [],            // 一次识别拿到的全套（名词 + 动作 + 形容），切档时本地筛
+  sceneSentence: "",       // 模型内部写好的场景句，默认不给用户看，只在「看参考句」时揭开
+  spRevealed: false,       // 「说一句」的参考句是否已揭开
+  buildParts: [],          // 拼句台里按顺序摆的零件
+  unlocked: 1,             // 已经开到第几档（1 东西 → 4 说一句）
+  tapSeq: 0,               // 点查出来的词按"点出来的先后"编号，排在识别词后面
+  entries: [],
+  wordCounts: new Map(),
+  hoverWord: null,
+  focusedWord: null,
+  pin: null,               // 揭答案后钉住的那一行：{word,x,y,t}
+  openWord: null,
+  showZh: false,
+  quiz: true,
+  showAllFrames: false,
+  revealed: new Set(),
+  threshold: 0.45,
+  dedupe: true,
+  filter: "all",
+  saved: new Set(),
+  detector: null,
+  detectorLoading: null,
+  busy: false,
+  modelReady: false,
+  photoName: "",
+  mode: "cloud",
+  cloudOk: null,
+  cloudNote: ""
+};
+
+/* ---------- 4. DOM ---------- */
+const $ = (id) => document.getElementById(id);
+const frame = $("frame"), dropzone = $("dropzone"), canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+const overlay = $("overlay"), ovTitle = $("ovTitle"), ovSub = $("ovSub"),
+      ovBar = $("ovBar"), ovFill = $("ovFill"), ovClose = $("ovClose");
+const capLeft = $("capLeft"), capRight = $("capRight");
+const lexTotal = $("lexTotal"), entriesEl = $("entries"), emptyLex = $("emptyLex"),
+      savedNum = $("savedNum");
+const btnExport = $("btnExport"), notice = $("notice");
+
+/* ---------- 5. 小工具 ---------- */
+function loadSaved(){
+  try {
+    const arr = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]");
+    state.saved = new Set(Array.isArray(arr) ? arr : []);
+  } catch (e) { state.saved = new Set(); }
+}
+function persistSaved(){
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify([...state.saved])); } catch (e) {}
+}
+function showNotice(html){
+  notice.innerHTML = html;
+  notice.classList.add("on");
+}
+function hideNotice(){
+  notice.classList.remove("on");
+  notice.innerHTML = "";
+}
+function setOverlay(title, sub, frac, indeterminate){
+  overlay.hidden = false;
+  ovTitle.textContent = title;
+  ovSub.textContent = sub || "";
+  ovBar.classList.toggle("indet", !!indeterminate);
+  if (typeof frac === "number") { ovFill.style.width = Math.round(frac * 100) + "%"; }
+  else if (!indeterminate) { ovFill.style.width = "0%"; }
+}
+function hideOverlay(){ overlay.hidden = true; }
+function stamp(){
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
+/* ---------- 6. 朗读 ---------- */
+let voices = [];
+function refreshVoices(){ voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; }
+if (window.speechSynthesis) {
+  refreshVoices();
+  speechSynthesis.onvoiceschanged = refreshVoices;
+}
+function pickVoice(){
+  if (!voices.length) return null;
+  const en = voices.filter(function (v) { return /^en/i.test(v.lang); });
+  if (!en.length) return null;
+  const prefer = ["Google US English", "Samantha", "Microsoft Aria", "Microsoft Jenny", "Alex"];
+  for (let i = 0; i < prefer.length; i++) {
+    const hit = en.find(function (v) { return v.name.indexOf(prefer[i]) > -1; });
+    if (hit) return hit;
+  }
+  return en.find(function (v) { return /en-US/i.test(v.lang); }) || en[0];
+}
+function speak(text, rate, onend){
+  if (!window.speechSynthesis) {
+    showNotice("<b>这个浏览器不支持语音朗读。</b>换 Chrome / Edge 可以听发音。");
+    return;
+  }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-US";
+  u.rate = rate || 0.9;
+  u.pitch = 1;
+  if (onend) u.onend = onend;
+  const v = pickVoice();
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- 7. 模型 ---------- */
+async function loadDetector(){
+  if (state.detector) return state.detector;
+  if (state.detectorLoading) return state.detectorLoading;
+
+  state.detectorLoading = (async function () {
+    let mod;
+    try {
+      mod = await import(TRANSFORMERS_URL);
+    } catch (err) {
+      throw new Error("LIB:" + (err && err.message ? err.message : err));
+    }
+    const pipeline = mod.pipeline, env = mod.env;
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+    if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+      env.backends.onnx.wasm.wasmPaths = WASM_PATH;
+      env.backends.onnx.wasm.numThreads = 1;
+    }
+
+    const detectorOpts = {
+      dtype: "q8",
+      device: "wasm",
+      progress_callback: function (p) {
+        if (p && p.status === "progress" && typeof p.progress === "number") {
+          const f = (p.file || "model").replace(/^onnx\//, "");
+          setOverlay("正在下载识别模型", f + " · " + Math.round(p.progress) + "%", p.progress / 100);
+        } else if (p && p.status === "ready") {
+          setOverlay("模型已就绪", "开始识别", 1);
+        }
+      }
+    };
+
+    let detector;
+    try {
+      detector = await pipeline("object-detection", MODEL_ID, detectorOpts);
+    } catch (e1) {
+      // 国内网络 huggingface.co 有时连不上，自动换镜像再试一次
+      env.remoteHost = "https://hf-mirror.com";
+      setOverlay("换用镜像重试", "huggingface.co 连不上，正在从镜像下载", 0, true);
+      detector = await pipeline("object-detection", MODEL_ID, detectorOpts);
+    }
+
+    state.detector = detector;
+    state.modelReady = true;
+    return detector;
+  })();
+
+  try {
+    return await state.detectorLoading;
+  } finally {
+    state.detectorLoading = null;
+  }
+}
+
+/* ---------- 8. 读图 ---------- */
+function revokeUrl(){
+  if (state.objectUrl) { URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
+}
+function blobUrlFromFile(file){
+  revokeUrl();
+  state.objectUrl = URL.createObjectURL(file);
+  return state.objectUrl;
+}
+async function blobUrlFromRemote(url){
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const blob = await res.blob();
+    revokeUrl();
+    state.objectUrl = URL.createObjectURL(blob);
+    return state.objectUrl;
+  } catch (e) {
+    const img = await new Promise(function (resolve, reject) {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = function () { resolve(im); };
+      im.onerror = function () { reject(new Error("IMAGE")); };
+      im.src = url;
+    });
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0);
+    const blob = await new Promise(function (r) { c.toBlob(r, "image/jpeg", 0.92); });
+    revokeUrl();
+    state.objectUrl = URL.createObjectURL(blob);
+    return state.objectUrl;
+  }
+}
+function loadImageEl(src){
+  return new Promise(function (resolve, reject) {
+    const im = new Image();
+    im.onload = function () { resolve(im); };
+    im.onerror = function () { reject(new Error("IMAGE")); };
+    im.src = src;
+  });
+}
+/* ---------- 8.5 云端命名（视觉模型，走本地代理） ---------- */
+function clampNum(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+function imgToDataUrl(img, maxSide, q){
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const s = Math.min(1, maxSide / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * s));
+  c.height = Math.max(1, Math.round(h * s));
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", q);
+}
+
+async function pingCloud(){
+  try {
+    const r = await fetch(CLOUD_BASE + "/api/ping", { cache: "no-store" });
+    if (!r.ok) { state.cloudOk = false; return false; }
+    const j = await r.json();
+    state.cloudOk = !!j.ok;
+    state.cloudNote = j.model ? ("模型 " + j.model) : "";
+    if (j.lan) {
+      const el = $("lanHint");
+      if (el) {
+        el.innerHTML = "手机打开：<b>http://" + j.lan + ":" + (j.port || 8787) + "/</b>（同一个 WiFi）";
+        el.hidden = false;
+      }
+    }
+    return state.cloudOk;
+  } catch (e) {
+    state.cloudOk = false;
+    return false;
+  }
+}
+
+/* 模型不一定会乖乖用 en/zh/x/y 这几个键名，可能写 object / name / word / cn……
+   这里统一拢成 {en, zh, x, y}，否则下游全都认不出来，整张图就白识别了 */
+const EN_KEYS = ["en", "object", "name", "word", "english", "label", "term", "noun", "item", "thing", "en_name", "word_en", "eng", "英文", "单词", "名称"];
+const ZH_KEYS = ["zh", "cn", "chinese", "zh_name", "name_zh", "cn_name", "word_zh", "中文", "中文名", "meaning"];
+
+function pickCI(obj, keys){
+  if (!obj || typeof obj !== "object") return undefined;
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== "") return obj[k];
+  }
+  const map = {};
+  Object.keys(obj).forEach(function (k) { map[k.toLowerCase().replace(/[\s_\-]/g, "")] = obj[k]; });
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i].toLowerCase().replace(/[\s_\-]/g, "");
+    if (map[k] !== undefined && map[k] !== null && String(map[k]).trim() !== "") return map[k];
+  }
+  return undefined;
+}
+
+function toNum(v){
+  if (v === undefined || v === null) return NaN;
+  const n = parseFloat(String(v).replace(/[^\d.\-]/g, ""));
+  return isFinite(n) ? n : NaN;
+}
+
+function normalizeItems(arr){
+  const out = [];
+  (Array.isArray(arr) ? arr : []).forEach(function (o) {
+    if (!o || typeof o !== "object") return;
+    let en = pickCI(o, EN_KEYS);
+    if (en && typeof en === "object") en = en.name || en.en || en.text || en.value;
+    let zh = pickCI(o, ZH_KEYS);
+    if (zh && typeof zh === "object") zh = zh.name || zh.zh || zh.text || zh.value;
+    if (!en && typeof o.n === "string") en = o.n;   // 模型偶尔把 en 写成 n
+    if (!en) return;
+    let x = toNum(pickCI(o, ["x", "cx", "center_x", "left", "px"])),
+        y = toNum(pickCI(o, ["y", "cy", "center_y", "top", "py"]));
+    // 模型可能给外框（四个数 或 {xmin..}），也可能只给一个点；能拿到框就留着，画出来才知道"是指哪一块"
+    const bbRaw = pickCI(o, ["bbox", "box", "rect", "bounds", "rectangle"]);
+    let bb = null;
+    if (Array.isArray(bbRaw) && bbRaw.length >= 4) {
+      bb = [toNum(bbRaw[0]), toNum(bbRaw[1]), toNum(bbRaw[2]), toNum(bbRaw[3])];
+    } else if (bbRaw && typeof bbRaw === "object") {
+      const b1 = toNum(pickCI(bbRaw, ["xmin", "x1", "left", "x"])),
+            b2 = toNum(pickCI(bbRaw, ["ymin", "y1", "top", "y"])),
+            b3 = toNum(pickCI(bbRaw, ["xmax", "x2", "right"])),
+            b4 = toNum(pickCI(bbRaw, ["ymax", "y2", "bottom"]));
+      if ([b1, b2, b3, b4].every(isFinite)) bb = [b1, b2, b3, b4];
+    }
+    if (bb && ![bb[0], bb[1], bb[2], bb[3]].every(isFinite)) bb = null;
+    if (bb) {
+      if (bb[2] < bb[0]) { const t0 = bb[0]; bb[0] = bb[2]; bb[2] = t0; }
+      if (bb[3] < bb[1]) { const t1 = bb[1]; bb[1] = bb[3]; bb[3] = t1; }
+      if (!(bb[2] - bb[0] > 0 && bb[3] - bb[1] > 0)) bb = null;
+    }
+    if (bb && (!isFinite(x) || !isFinite(y))) {
+      x = (bb[0] + bb[2]) / 2;
+      y = (bb[1] + bb[3]) / 2;
+    }
+    const pt = pickCI(o, ["point", "center", "position", "pos", "coord", "coordinates"]);
+    if ((!isFinite(x) || !isFinite(y)) && Array.isArray(pt) && pt.length >= 2) {
+      x = toNum(pt[0]); y = toNum(pt[1]);
+    }
+    if (!isFinite(x) || !isFinite(y)) return;
+    // 词的类别：n 东西 / v 动作 / a 形容。模型偶尔写成 noun / verb / adj，取首字母就行
+    let kd = String(pickCI(o, ["kind", "type", "cat", "category", "pos"]) || "").trim().toLowerCase().charAt(0);
+    if (kd !== "n" && kd !== "v" && kd !== "a") kd = "";
+    out.push({ en: String(en), zh: String(zh || ""), x: x, y: y, bb: bb, kind: kd });
+  });
+  // 坐标单位兜底：0-1 / 0-100 / 0-1000 都可能，按最大值判断
+  let maxV = 0;
+  out.forEach(function (o) {
+    maxV = Math.max(maxV, Math.abs(o.x), Math.abs(o.y));
+    if (o.bb) o.bb.forEach(function (v) { maxV = Math.max(maxV, Math.abs(v)); });
+  });
+  if (out.length && maxV > 0 && maxV <= 1.6) out.forEach(function (o) {
+    o.x *= 100; o.y *= 100;
+    if (o.bb) o.bb = o.bb.map(function (v) { return v * 100; });
+  });
+  else if (out.length && maxV > 100) out.forEach(function (o) {
+    o.x /= 10; o.y /= 10;
+    if (o.bb) o.bb = o.bb.map(function (v) { return v / 10; });
+  });
+  return out;
+}
+
+function salvageItems(raw){
+  const out = [];
+  const segRe = /\{[^{}]*\}/g;
+  let m;
+  while ((m = segRe.exec(raw)) !== null) {
+    const seg = m[0];
+    const xm = seg.match(/"?\s*(?:x|cx|left|center_x)\s*"?\s*:\s*(-?\d+(?:\.\d+)?)/i);
+    const ym = seg.match(/"?\s*(?:y|cy|top|center_y)\s*"?\s*:\s*(-?\d+(?:\.\d+)?)/i);
+    if (!xm || !ym) continue;
+    let en = "", zh = "";
+    const kv = /"([^"]{1,24})"\s*:\s*"([^"]{1,40})"/g;
+    let p;
+    while ((p = kv.exec(seg)) !== null) {
+      const k = p[1].toLowerCase().replace(/[\s_\-]/g, ""), v = p[2];
+      if (!en && EN_KEYS.indexOf(k) > -1) en = v;
+      if (!zh && ZH_KEYS.indexOf(k) > -1) zh = v;
+    }
+    if (!en) continue;
+    out.push({ en: en, zh: zh, x: Number(xm[1]), y: Number(ym[1]) });
+  }
+  return out;
+}
+
+function parseCloudJSON(txt){
+  if (!txt) return [];
+  let s = String(txt).replace(/```[a-zA-Z]*/g, "").trim();
+  let raw = "";
+  const a = s.indexOf("["), b = s.lastIndexOf("]");
+  const o = s.indexOf("{"), ob = s.lastIndexOf("}");
+  if (a > -1 && b > a) raw = s.slice(a, b + 1);
+  else if (o > -1 && ob > o) raw = s.slice(o, ob + 1);
+  if (!raw) return [];
+  raw = raw.replace(/[“”]/g, '"').replace(/,\s*([\]}])/g, "$1");
+  // 模型偶尔写出 "y:745 这种缺引号的键，先修
+  raw = raw.replace(/"(x|y|en|zh)\s*:/g, '"$1":')
+           .replace(/([{,]\s*)([xyz])\s*:/g, '$1"$2":');
+  let data;
+  try { data = JSON.parse(raw); } catch (e) { data = null; }
+  if (data === null) {
+    const salvaged = salvageItems(raw);
+    return normalizeItems(salvaged);
+  }
+  let arr = data;
+  if (!Array.isArray(data)) {
+    arr = data.objects || data.items || data.list || data.result || data.data || data.detections || data.labels || [];
+    if (!Array.isArray(arr) && arr && typeof arr === "object") {
+      arr = Object.keys(arr).map(function (k) {
+        const v = arr[k];
+        return (v && typeof v === "object") ? v : { en: k, x: NaN, y: NaN };
+      });
+    }
+  }
+  return normalizeItems(arr);
+}
+
+/* 模型回 {scene, items} 时用这个；只回了数组就退回 parseCloudJSON */
+function parseSceneResp(txt){
+  const s = String(txt || "").replace(/```[a-zA-Z]*/g, "").trim();
+  const o = s.indexOf("{"), ob = s.lastIndexOf("}");
+  if (o > -1 && ob > o) {
+    try {
+      const d = JSON.parse(s.slice(o, ob + 1).replace(/[“”]/g, '"'));
+      if (d && Array.isArray(d.items)) {
+        return { scene: String(d.scene || "").trim(), items: normalizeItems(d.items) };
+      }
+    } catch (e) {}
+  }
+  return { scene: "", items: parseCloudJSON(txt) };
+}
+
+/* 发一次请求，只要文本回来 */
+async function fetchNameText(image, prompt){
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch(CLOUD_BASE + "/api/name", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: image, prompt: prompt })
+      });
+      const j = await r.json().catch(function () { return {}; });
+      if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+      return j.text || "";
+    } catch (err) {
+      lastErr = err;
+      await new Promise(function (r) { setTimeout(r, 900); });
+    }
+  }
+  throw lastErr || new Error("CLOUD");
+}
+
+/* 两路并发：场景句 + 名词 / 动作 + 形容。图片只编码一次，两条请求共用 */
+async function cloudNameAll(img){
+  const image = imgToDataUrl(img, 1024, 0.82);
+  const pA = fetchNameText(image, PROMPT_NOUN);
+  const pB = fetchNameText(image, PROMPT_VERB_ADJ).catch(function () { return ""; });
+  const tA = await pA;
+  const tB = await pB;
+  const A = parseSceneResp(tA);
+  const B = tB ? parseCloudJSON(tB) : [];
+  return { scene: A.scene, items: A.items.concat(B) };
+}
+
+/* ===== 框复核 =====
+   第一轮里模型一边想词一边给坐标，框常常虚（树把整栋楼框进去那种）。
+   结果先按原样画出来，随后单独发一次"只问坐标"的请求把框收紧：
+   回来只改位置、不重新排词条，所以不会打断你正在输入的那一格。 */
+const PROMPT_BOXES = function (words) {
+  return [
+    "这张照片里已经认出这些物体：" + words.join("、") + "。",
+    "现在只做一件事：给每一个物体画一个紧贴它自己的外框，不要重新命名，不要解释。",
+    "规矩：四条边贴着这个物体看得见的轮廓；树只框树干和树冠，不要连后面的楼、玻璃、招牌、天空；车只框车身；招牌只框牌子本身；人只框人。",
+    "除了楼、路面、围栏这类本来就占大半张图的东西，框比画面四分之一还大就是错的。",
+    "看不准、或者画面里其实没有它，就不要输出它，宁缺勿错。",
+    "只输出 JSON 数组，每项 {\"en\":\"词\",\"bbox\":[左,上,右,下]}，坐标用 0-1000 的整数：",
+    '[{"en":"tree","bbox":[430,140,520,700]}]'
+  ].join("");
+};
+
+function parseBoxList(txt){
+  const s = String(txt || "").replace(/```[a-zA-Z]*/g, "").trim();
+  const a = s.indexOf("["), b = s.lastIndexOf("]");
+  if (a < 0 || b <= a) return [];
+  const raw = s.slice(a, b + 1).replace(/[“”]/g, '"').replace(/,\s*([\]}])/g, "$1");
+  try {
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : [];
+  } catch (e) { return []; }
+}
+
+/* 四个数统一成 0–100 的框；顺手把上下左右写反的掰正 */
+function toBox100(bb){
+  if (!Array.isArray(bb) || bb.length < 4) return null;
+  let v = bb.slice(0, 4).map(Number);
+  if (!v.every(isFinite)) return null;
+  if (Math.max.apply(null, v) > 100) v = v.map(function (n) { return n / 10; });
+  let x0 = Math.max(0, Math.min(v[0], v[2])), x1 = Math.min(100, Math.max(v[0], v[2]));
+  let y0 = Math.max(0, Math.min(v[1], v[3])), y1 = Math.min(100, Math.max(v[1], v[3]));
+  if (x1 - x0 < 1 || y1 - y0 < 1) return null;
+  return { xmin: x0, ymin: y0, xmax: x1, ymax: y1 };
+}
+
+function normItemName(s){
+  const w = qNorm(s);
+  return SYN[w] || w;
+}
+
+let refineSeq = 0;
+function setRefineNote(txt){
+  let el = document.getElementById("capFix");
+  if (!txt) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement("b"); el.id = "capFix"; capLeft.appendChild(el); }
+  el.textContent = "　·　框收紧 " + txt;
+}
+
+async function refineBoxesAsync(img, all){
+  const targets = (all || []).filter(function (b) {
+    return b.kind === "n" && b.box && !b.tapped && !b.userBox;
+  });
+  if (targets.length < 2) return;
+  const my = ++refineSeq;
+  setRefineNote("框校准中…");
+  let txt = "";
+  try {
+    const r = await fetch(CLOUD_BASE + "/api/name", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image: imgToDataUrl(img, 1024, 0.82),
+        prompt: PROMPT_BOXES(targets.map(function (b) { return b.word; }))
+      })
+    });
+    const j = await r.json().catch(function () { return {}; });
+    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+    txt = j.text || "";
+  } catch (e) {
+    if (my === refineSeq) setRefineNote("");
+    return;
+  }
+  if (my !== refineSeq) return;          // 中途换了图，这批结果作废
+  let fixed = 0;
+  parseBoxList(txt).forEach(function (o) {
+    if (!o || typeof o !== "object") return;
+    const name = normItemName(o.en || o.word || "");
+    if (!name) return;
+    const nb = toBox100(o.bbox || o.box);
+    if (!nb) return;
+    const t = targets.filter(function (b) { return b.word === name; })[0];
+    if (!t || !t.box) return;
+    const oldA = (t.box.xmax - t.box.xmin) * (t.box.ymax - t.box.ymin);
+    const newA = (nb.xmax - nb.xmin) * (nb.ymax - nb.ymin);
+    if (!oldA || newA > oldA * 1.8 || newA < 15) return;   // 一下子放大太多、或小到没意义：不信
+    const ocx = (t.box.xmin + t.box.xmax) / 2, ocy = (t.box.ymin + t.box.ymax) / 2;
+    const ncx = (nb.xmin + nb.xmax) / 2, ncy = (nb.ymin + nb.ymax) / 2;
+    if (Math.sqrt((ncx - ocx) * (ncx - ocx) + (ncy - ocy) * (ncy - ocy)) > 32) return;  // 挪得太远，多半认错东西
+    t.box = nb;
+    t.anchor = { x: ncx, y: ncy };
+    fixed++;
+  });
+  setRefineNote(fixed ? String(fixed) : "");
+  if (fixed) draw();
+}
+
+/* 跨批次收尾：主识别一轮 + 补词一轮各自去过重，合到一起就会出现
+   同一辆电动车一次叫 motorcycle、一次叫 scooter，占两个编号；
+   也可能两个词框在同一块地方上。这里在合并完之后再统一收一遍。 */
+function groupOf(word){
+  for (let i = 0; i < TWINS.length; i++) if (TWINS[i].indexOf(word) >= 0) return TWINS[i];
+  return null;
+}
+function boxA(b){
+  return b.box ? Math.max(0, b.box.xmax - b.box.xmin) * Math.max(0, b.box.ymax - b.box.ymin) : 0;
+}
+function boxMid(b){
+  if (b.box) return { x: (b.box.xmin + b.box.xmax) / 2, y: (b.box.ymin + b.box.ymax) / 2 };
+  return b.anchor ? { x: b.anchor.x, y: b.anchor.y } : null;
+}
+function mergeDupes(all){
+  const list = (all || []).slice();
+  // 1) 同一个东西的两个叫法 → 统一成组首词（这辆电动车是 scooter，不是 motorcycle）
+  list.forEach(function (b) {
+    if ((b.kind || "n") !== "n") return;
+    const g = groupOf(b.word);
+    if (!g || b.word === g[0]) return;
+    const old = b.word;
+    b.aliases = b.aliases || [];
+    if (b.aliases.indexOf(old) < 0) b.aliases.push(old);
+    b.word = g[0];
+    b.label = g[0];
+    // 换了词头，音标也得跟着换，不然 scooter 会挂着 motorcycle 的音标
+    b.ipa = dictIpa(g[0]) || "";
+  });
+  const off = document.getElementById("dedupe");
+  const once = !off || off.checked;
+  const drop = new Set();
+  // 2) 同一个词标了两次（同一辆车、两扇一样的窗）→ 只留先出现的那个
+  if (once) {
+    const seen = new Map();
+    list.forEach(function (b) {
+      if ((b.kind || "n") !== "n" || drop.has(b)) return;
+      const prev = seen.get(b.word);
+      if (!prev) { seen.set(b.word, b); return; }
+      prev.aliases = (prev.aliases || []).concat(b.aliases || []);
+      if (!prev.ipa && b.ipa) prev.ipa = b.ipa;
+      drop.add(b);
+    });
+  }
+  // 3) 两个不同的词框在同一块地方（框几乎重合）→ 留一个，另一个当别名
+  const kept = [];
+  list.forEach(function (b) {
+    if (drop.has(b)) return;
+    if ((b.kind || "n") === "n" && b.box) {
+      for (let i = 0; i < kept.length; i++) {
+        const k = kept[i];
+        if (!k.box) continue;
+        if (iouBox(k.box, b.box) > 0.72) {
+          const big = Math.max(boxA(k.box), boxA(b.box)), small = Math.min(boxA(k.box), boxA(b.box));
+          if (small / Math.max(1, big) > 0.55) {
+            k.aliases = k.aliases || [];
+            if (b.word !== k.word && k.aliases.indexOf(b.word) < 0) k.aliases.push(b.word);
+            drop.add(b);
+            return;
+          }
+        }
+      }
+    }
+    kept.push(b);
+  });
+  return list.filter(function (b) { return !drop.has(b); });
+}
+
+async function cloudName(img, promptOverride){
+  const image = imgToDataUrl(img, 1024, 0.82);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch(CLOUD_BASE + "/api/name", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: image, prompt: promptOverride || CLOUD_PROMPTS[state.scene] || CLOUD_PROMPT })
+      });
+      const j = await r.json().catch(function () { return {}; });
+      if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+      return parseCloudJSON(j.text);
+    } catch (err) {
+      lastErr = err;
+      await new Promise(function (r) { setTimeout(r, 900); });
+    }
+  }
+  throw lastErr || new Error("CLOUD");
+}
+
+const CLOUD_STOP = /^(photo|image|picture|background|scene|object|thing|item|text|color|colour|food|material)$/;
+
+/* 同一个东西模型爱换着词说，这里归到一个主词，画面才不重复 */
+const SYN = {
+  "people": "person", "pedestrian": "person", "man": "person", "woman": "person",
+  "child": "person", "boy": "person", "girl": "person", "human": "person",
+  "guy": "person", "lady": "person", "customer": "person", "worker": "person",
+  "pavement": "sidewalk", "walkway": "sidewalk", "footpath": "sidewalk",
+  "street": "road", "roadway": "road", "asphalt": "road",
+  "shop": "storefront", "store": "storefront", "store front": "storefront",
+  "signboard": "sign", "signage": "sign", "billboard": "sign",
+  "bike": "bicycle", "cycle": "bicycle",
+  "motorbike": "motorcycle", "e-bike": "scooter", "electric scooter": "scooter",
+  "garbage can": "trash bin", "trash can": "trash bin", "rubbish bin": "trash bin",
+  "dustbin": "trash bin", "bin": "trash bin", "garbage bin": "trash bin",
+  "plant pot": "pot", "flowerpot": "pot",
+  "plastic bag": "bag", "paper bag": "bag",
+  "cell phone": "phone", "mobile phone": "phone", "smartphone": "phone",
+  "notebook computer": "laptop", "laptop computer": "laptop",
+  "keyboard": "keyboard", "computer keyboard": "keyboard",
+  "t shirt": "shirt", "tee": "shirt"
+};
+
+/* 明确是"同一个东西的两个叫法"：位置还挨着的话，合成一条词条，两个名字都留着 */
+const TWINS = [
+  ["scooter", "motorcycle", "motorbike"],
+  ["bicycle", "bike"],
+  ["couch", "sofa"],
+  ["sidewalk", "pavement"],
+  ["trash bin", "trash can", "garbage can", "bin"],
+  ["storefront", "shop", "store"]
+];
+function sameTwin(a, b){
+  if (!a || !b || a === b) return false;
+  return TWINS.some(function (g) { return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; });
+}
+
+/* 本机检测只用来“校准位置”：云端说是 bowl，本机也框到了 bowl，就用本机那个精确框 */
+async function localCands(url, img){
+  const det = await loadDetector();
+  const out = await det(url, { threshold: 0.4, percentage: true });
+  const raw = normalizeBoxes(Array.isArray(out) ? out : [],
+    img.naturalWidth || img.width, img.naturalHeight || img.height);
+  return raw.filter(function (d) { return d && d.box && d.score >= 0.4; });
+}
+
+function snapToLocal(boxes, locals){
+  if (!locals || !locals.length) return boxes;
+  const used = [];
+  boxes.forEach(function (b) {
+    const head = b.word.split(/\s+/).pop();
+    const hit = locals.filter(function (d) { return d.label === head || d.label === b.word; })
+      .sort(function (a, c) { return c.score - a.score; })[0];
+    if (!hit) return;
+    if (used.some(function (u) { return iou(u, hit.box) > 0.6; })) return;  // 同一个框别挂两个词
+    used.push(hit.box);
+    b.box = hit.box;
+    // 校准后中心点要跟着框走：清成 null 的话这个字在图上会连编号都不画，看着像没识别到
+    b.anchor = { x: (hit.box.xmin + hit.box.xmax) / 2, y: (hit.box.ymin + hit.box.ymax) / 2 };
+    b.score = hit.score;
+  });
+  return boxes;
+}
+
+/* 两个框的重叠率（交并比），0–1 */
+function iouBox(a, b){
+  const x1 = Math.max(a.xmin, b.xmin), y1 = Math.max(a.ymin, b.ymin);
+  const x2 = Math.min(a.xmax, b.xmax), y2 = Math.min(a.ymax, b.ymax);
+  const iw = x2 - x1, ih = y2 - y1;
+  if (iw <= 0 || ih <= 0) return 0;
+  const inter = iw * ih;
+  const uni = (a.xmax - a.xmin) * (a.ymax - a.ymin) + (b.xmax - b.xmin) * (b.ymax - b.ymin) - inter;
+  return uni > 0 ? inter / uni : 0;
+}
+
+function buildCloudBoxes(items, fallbackKind){
+  const seen = new Set();
+  const boxes = [];
+  items.forEach(function (d) {
+    if (!d || typeof d !== "object") return;
+    let en = String(d.en || d.word || d.name || "").toLowerCase().trim()
+      .replace(/^(a|an|the)\s+/, "").replace(/[.。,，;；:：]+$/, "")
+      .replace(/\s+/g, " ");
+    if (!en || en.length > 42 || CLOUD_STOP.test(en)) return;
+    const kind = (d.kind === "n" || d.kind === "v" || d.kind === "a")
+      ? d.kind : (fallbackKind || "n");
+    // 动作和形容是短语（picking up food），不能当名词那样归并，否则会被拆成 food
+    const isPhrase = kind !== "n";
+    if (!isPhrase) en = SYN[en] || en;        // 同义词归并，避免 pedestrian 和 person 各标一个
+    if (seen.has(kind + "|" + en)) return;
+    let x = Number(d.x), y = Number(d.y);
+    if (!isFinite(x) || !isFinite(y)) return;
+    if (x > 100 || y > 100) { x /= 10; y /= 10; }   // 0–1000 → 0–100
+    x = clampNum(x, 2, 98); y = clampNum(y, 2, 98);
+    // 有外框就用外框（自测时才看得到"识别范围"），没有就退回中心点附近的小方框
+    let box = null;
+    const bb = d.bb;
+    if (Array.isArray(bb) && bb.length >= 4) {
+      let bx1 = Number(bb[0]), by1 = Number(bb[1]), bx2 = Number(bb[2]), by2 = Number(bb[3]);
+      // 单位在 normalizeItems 里已经统一成 0–100，这里不再除，否则框会全挤到左上角
+      bx1 = clampNum(bx1, 1, 99); bx2 = clampNum(bx2, 1, 99);
+      by1 = clampNum(by1, 1, 99); by2 = clampNum(by2, 1, 99);
+      if (bx2 - bx1 >= 2.5 && by2 - by1 >= 2.5) {
+        box = { xmin: bx1, ymin: by1, xmax: bx2, ymax: by2 };
+        x = (bx1 + bx2) / 2; y = (by1 + by2) / 2;
+      }
+    }
+    if (!box) box = { xmin: x - 1.6, ymin: y - 1.6, xmax: x + 1.6, ymax: y + 1.6 };
+    const dict = DICT[en] || {};
+    const mainWord = dict.w || en;
+    // 同一块地方给了两个名字（motorcycle / scooter、fence / railing）：
+    // 不新开一个编号，把第二个名字挂成别名。核对时写哪个都算对，答案也会一起列出来。
+    if (!isPhrase) {
+      const twin = boxes.filter(function (b2) {
+        if (b2.kind !== "n" || !b2.box) return false;
+        const aB = Math.max(1, (b2.box.xmax - b2.box.xmin) * (b2.box.ymax - b2.box.ymin));
+        const aA = Math.max(1, (box.xmax - box.xmin) * (box.ymax - box.ymin));
+        const ratio = Math.max(aA, aB) / Math.min(aA, aB);
+        const iou = iouBox(b2.box, box);
+        // 1) 几乎同一个框，且大小接近：两个名字说的是同一块东西
+        if (iou > 0.8 && ratio < 1.8) return true;
+        // 2) 本来就是同一个东西的两个叫法（motorcycle / scooter），挨得近就并
+        if (!sameTwin((b2.label || "").toLowerCase(), en)) return false;
+        const dx = ((b2.box.xmin + b2.box.xmax) - (box.xmin + box.xmax)) / 2;
+        const dy = ((b2.box.ymin + b2.box.ymax) - (box.ymin + box.ymax)) / 2;
+        return iou > 0.15 || Math.sqrt(dx * dx + dy * dy) < 13;
+      })[0];
+      if (twin) {
+        const alias = (twin.aliases || (twin.aliases = []));
+        if (mainWord !== twin.word && alias.indexOf(mainWord) < 0) alias.push(mainWord);
+        return;
+      }
+    }
+    seen.add(kind + "|" + en);
+    const zh = String(d.zh || d.cn || dict.zh || "").trim();
+    boxes.push({
+      label: en, word: dict.w || en, ipa: dict.ipa || dictIpa(en),
+      pos: kind === "n" ? (dict.pos || "n.") : "",
+      zh: zh, eg: kind === "n" ? (dict.eg || "") : "", score: 1,
+      anchor: { x: x, y: y },
+      box: box,
+      kind: kind,
+      agent: String(d.agent || "").trim()
+    });
+  });
+  // 中心词去重：metal container / container 只留短的，避免同一样东西两个词条
+  // 只对名词做；动作和形容是短语，按最后一个词去重会把 picking up food 和 holding food 全砍成一个 food
+  const nouns = boxes.filter(function (b) { return b.kind === "n"; });
+  if (!nouns.length) return boxes;
+  const byHead = new Map();
+  nouns.slice().sort(function (a, b) {
+    return a.word.split(/\s+/).length - b.word.split(/\s+/).length;
+  }).forEach(function (b) {
+    const head = b.word.split(/\s+/).pop();
+    if (!byHead.has(head)) byHead.set(head, b);
+  });
+  const keep = new Set(byHead.values());
+  return boxes.filter(function (b) { return b.kind !== "n" || keep.has(b); });
+}
+
+function applyCloud(boxes, allBoxes){
+  if (Array.isArray(allBoxes) && allBoxes.length) state.allBoxes = allBoxes;
+  state.boxes = boxes;
+  state.wordCounts = new Map(boxes.map(function (b) { return [b.word, 1]; }));
+  buildEntries();
+  draw();
+  renderEntries();
+  capRight.innerHTML = boxes.length + ' ' + sceneUnit() + '<i class="dot"></i>' + sceneTag();
+  btnExport.disabled = boxes.length === 0;
+  if (state.scene === "sentence") syncSentencePane();
+  renderSteps();
+}
+
+/* ===== 说一句：模型内部先想好一句场景描述，这里默认遮住，自己先说完再看 ===== */
+function syncSentencePane(){
+  const on = state.scene === "sentence";
+  const pane = $("sentPane"), list = $("entries");
+  if (!pane) return;
+  document.body.classList.toggle("is-sentence", on);
+  pane.hidden = !on;
+  list.style.display = on ? "none" : "";
+  const ft = $("filters");
+  if (ft) ft.style.display = on ? "none" : "";
+  if (!on) return;
+
+  const body = $("spBody"), rev = $("spReveal");
+  $("spSent").textContent = state.sceneSentence || "这一张没拿到句子，点下面「换一句话」再让模型写一次。";
+  const show = !!state.spRevealed;
+  body.hidden = !show;
+  rev.hidden = show;
+  capRight.innerHTML = "一句参考<i class=\"dot\"></i>先说再对照";
+
+  const groups = [["n", "东西 · nouns"], ["v", "动作 · verbs"], ["a", "形容 · adjectives"]];
+  let html = '<p class="sp-tip">点词卡 = 拼进句子；点右边的 ♪ = 只听发音。</p>';
+  let hasWords = false;
+  groups.forEach(function (g) {
+    const seen = new Set(), words = [];
+    (state.allBoxes || []).forEach(function (b) {
+      if ((b.kind || "n") !== g[0]) return;
+      const w = b.word || b.label;
+      if (!w || seen.has(w)) return;
+      seen.add(w); words.push(w);
+    });
+    if (!words.length) return;
+    hasWords = true;
+    html += '<div class="sp-grp"><b>' + g[1] + '</b>' +
+      words.slice(0, 10).map(function (w) {
+        return '<span class="sp-chip" data-w="' + esc(w) + '" data-k="' + g[0] + '">' +
+          '<span class="sp-chipt">' + esc(w) + '</span>' +
+          '<i class="sp-play" data-say="' + esc(w) + '" title="只听发音">♪</i></span>';
+      }).join("") + '</div>';
+  });
+  $("spParts").innerHTML = hasWords ? html :
+    '<p class="sp-note">这一张没拿到可用的零件，换一张信息多一点的图再试。</p>';
+  renderBuild();
+}
+
+/* 拼句台：把零件按顺序摞成自己的一句话 */
+function buildText(){
+  return state.buildParts.map(function (p) { return p.w; }).join(" ");
+}
+
+function renderBuild(){
+  const slot = $("spSlot"), chk = $("spCheck");
+  if (!slot) return;
+  slot.innerHTML = state.buildParts.length
+    ? state.buildParts.map(function (p, i) {
+      return '<span class="sp-piece" data-i="' + i + '" title="点一下删掉">' +
+        esc(p.w) + '<i>×</i></span>';
+    }).join("")
+    : '<span class="sp-ph">按顺序点下面的零件</span>';
+
+  const cnt = function (k) {
+    return state.buildParts.filter(function (p) { return p.k === k; }).length;
+  };
+  const n = cnt("n"), v = cnt("v"), a = cnt("a");
+  let msg;
+  if (!state.buildParts.length) {
+    msg = "<b>先挑一个东西。</b>句子里总得先说清在说谁：bicycle / steamer / bucket。";
+  } else if (!n) {
+    msg = "<b>还没有东西。</b>动作有了，但不知道是谁在做。";
+  } else if (!v) {
+    msg = "<b>还缺一个动作或状态。</b>只有东西成不了句：the bicycle <b>is parked</b>。";
+  } else if (a) {
+    msg = "成形了。念出来听一遍——形容加在哪儿，念着顺才是对的。";
+  } else {
+    msg = "成形了。念出来，听自己这句顺不顺；想更具体，再去挑一个形容。";
+  }
+  chk.innerHTML = msg;
+  const rev = $("spReveal");
+  if (rev && !state.spRevealed) {
+    rev.textContent = !state.sceneSentence ? "让模型写一句"
+      : ((n && v) ? "说完再看参考句" : "看参考句");
+  }
+  renderSteps();
+}
+
+function bindSentencePane(){
+  const rev = $("spReveal");
+  if (!rev) return;
+  rev.addEventListener("click", function () {
+    if (!state.sceneSentence) {
+      if (state.img) handleSource("image", state.img, state.photoName);
+      else showNotice("<b>先打开一张照片。</b>");
+      return;
+    }
+    state.spRevealed = true;
+    syncSentencePane();
+  });
+  $("spSpeak").addEventListener("click", function () { speak(state.sceneSentence || "", 1); });
+  $("spSpeakSlow").addEventListener("click", function () { speak(state.sceneSentence || "", 0.62); });
+  $("spAgain").addEventListener("click", function () {
+    if (state.img) { state.spRevealed = true; handleSource("image", state.img, state.photoName); }
+  });
+  $("spParts").addEventListener("click", function (e) {
+    const pl = e.target.closest(".sp-play");
+    if (pl) { speak(pl.getAttribute("data-say"), 0.94); return; }
+    const c = e.target.closest(".sp-chip");
+    if (!c) return;
+    state.buildParts.push({ w: c.getAttribute("data-w"), k: c.getAttribute("data-k") });
+    renderBuild();
+  });
+  $("spSlot").addEventListener("click", function (e) {
+    const p = e.target.closest(".sp-piece");
+    if (!p) return;
+    state.buildParts.splice(Number(p.getAttribute("data-i")), 1);
+    renderBuild();
+  });
+  $("spSay").addEventListener("click", function () {
+    const t = buildText();
+    if (!t) { showNotice("<b>还没拼出句子。</b>先从下面挑一个东西。"); return; }
+    speak(t, 0.9);
+  });
+  $("spUndo").addEventListener("click", function () {
+    state.buildParts.pop();
+    renderBuild();
+  });
+  $("spClear").addEventListener("click", function () {
+    state.buildParts = [];
+    renderBuild();
+  });
+}
+
+/* 当前档要显示哪些：从一次识别的全套里按 kind 筛出来，不再重新请求 */
+/* 「说一句」画面上标的是东西（说话时得看得见东西），所以跟 objects 一样取名词 */
+function boxesForScene(all, scene){
+  const k = (scene === "objects" || scene === "sentence") ? "n"
+    : (scene === "actions" ? "v" : "a");
+  return (all || []).filter(function (b) { return (b.kind || "n") === k; });
+}
+
+function sceneUnit(){ return state.scene === "objects" ? "个词" : (state.scene === "actions" ? "个动作" : (state.scene === "adjectives" ? "个形容" : "个词")); }
+function sceneTag(){ return state.scene === "objects" ? "云端命名" : (state.scene === "actions" ? "云端找动作" : (state.scene === "adjectives" ? "云端找形容" : "云端命名")); }
+
+/* 四步是锁着的：前一步的词全部核对完，才开下一步。
+   跳步就回到"看英文猜中文"，所以在机制上不给跳。 */
+const STEP_ORDER = ["objects", "actions", "adjectives", "sentence"];
+const STEP_NAMES = { objects: "东西", actions: "动作", adjectives: "形容", sentence: "说一句" };
+
+function stepItems(scene){
+  // 点图查词补进来的词不算关卡内容，不然永远练不完
+  return boxesForScene(state.allBoxes, scene).filter(function (b) { return !b.tapped; });
+}
+
+function stepDone(scene){
+  if (!state.quiz) return true;          // 自测关掉就是直接看答案，不卡进度
+  if (scene === "sentence") {
+    const kn = state.buildParts.filter(function (p) { return p.k === "n"; }).length;
+    const kv = state.buildParts.filter(function (p) { return p.k === "v"; }).length;
+    return kn > 0 && kv > 0;
+  }
+  const items = stepItems(scene);
+  if (!items.length) return false;
+  return items.every(function (b) { return state.revealed.has(b.word); });
+}
+
+function renderSteps(){
+  const bar = $("stepBar");
+  if (!bar) return;
+  Array.prototype.forEach.call(bar.querySelectorAll(".step"), function (btn) {
+    const sc = btn.getAttribute("data-scene");
+    const idx = STEP_ORDER.indexOf(sc);
+    const unlocked = idx <= state.unlocked - 1;
+    const done = unlocked && stepDone(sc);
+    btn.classList.toggle("on", sc === state.scene);
+    btn.classList.toggle("done", !!done && sc !== state.scene);
+    btn.classList.toggle("locked", !unlocked);
+    btn.disabled = !unlocked;
+    const em = btn.querySelector("em");
+    if (!em) return;
+    if (!unlocked) {
+      em.textContent = "先过 " + String(idx).padStart(2, "0");
+    } else if (state.mode === "local" && sc !== "objects") {
+      em.textContent = "要云端模型";
+    } else if (sc === "sentence") {
+      em.textContent = done ? "说出来了" : "拼一句";
+    } else {
+      const items = stepItems(sc);
+      if (!state.quiz) { em.textContent = items.length + " 个"; return; }
+      const n = items.filter(function (b) { return state.revealed.has(b.word); }).length;
+      em.textContent = items.length ? (n + " / " + items.length) : "—";
+    }
+  });
+}
+
+/* 这一步做完了，就把下一步打开 */
+function maybeUnlock(){
+  const idx = STEP_ORDER.indexOf(state.scene);
+  if (idx < 0 || idx >= 3 || !stepDone(state.scene)) { renderSteps(); return; }
+  const nextIdx = idx + 1;
+  if (state.unlocked <= nextIdx) {
+    state.unlocked = nextIdx + 1;
+    showNotice("<b>「" + STEP_NAMES[state.scene] + "」这一步练完了。</b>「" +
+      STEP_NAMES[STEP_ORDER[nextIdx]] + "」已经打开——点步骤条上的 0" + (nextIdx + 1) +
+      " 接着练，同一张图，不用重拍。");
+  }
+  renderSteps();
+}
+
+/* 练什么：东西（Rachel 第一步）→ 动作 / 形容（第二步，同一张图接着说） */
+const SCENE_KEY = "lens-lexicon.scene.v1";
+function setScene(scene, silent, noSave){
+  // 本机 DETR 只认 80 类物体，动作和形容必须走云端
+  if (scene !== "objects" && state.mode === "local") {
+    if (state.cloudOk === false) {
+      showNotice("<b>「动作 / 形容 / 说一句」都要靠云端模型。</b>本机检测只有 80 类物体，说不出动作，也写不出句子。<br>先双击目录里的「启动.bat」把本地代理开起来，再点一次。");
+      return;
+    }
+    setMode("cloud", true, true);
+    if (state.mode !== "cloud") {
+      showNotice("<b>「动作 / 形容 / 说一句」都要靠云端模型。</b>本机检测只有 80 类物体，说不出动作，也写不出句子。<br>先双击目录里的「启动.bat」把本地代理开起来，再点一次。");
+      return;
+    }
+  }
+  state.scene = scene;
+  if (!noSave) { try { localStorage.setItem(SCENE_KEY, scene); } catch (e) {} }
+  renderSteps();
+  // 「说一句」：画面上仍标着东西（说话时要看得见东西），右栏换成句子练习
+  if (scene === "sentence") {
+    state.spRevealed = false;
+    if (state.allBoxes.length && state.sceneSentence) {
+      state.boxes = boxesForScene(state.allBoxes, "objects");
+      state.wordCounts = new Map(state.boxes.map(function (b) { return [b.word, 1]; }));
+      buildEntries();
+      draw();
+      renderEntries();
+      syncSentencePane();
+      btnExport.disabled = false;
+      return;
+    }
+    if (!silent && state.img) {
+      handleSource("image", state.img, state.photoName);
+      return;
+    }
+  }
+  // 已经拿到全套了：切档只是换个筛选，不用再等模型 6 秒
+  if (state.allBoxes && state.allBoxes.length) {
+    const boxes = boxesForScene(state.allBoxes, scene);
+    if (boxes.length) {
+      state.boxes = boxes;
+      state.wordCounts = new Map(boxes.map(function (b) { return [b.word, 1]; }));
+      buildEntries();
+      draw();
+      renderEntries();
+      capRight.innerHTML = boxes.length + ' ' + sceneUnit() + '<i class="dot"></i>' + sceneTag();
+      btnExport.disabled = false;
+      syncSentencePane();
+      return;
+    }
+    // 这一档在这张图里真的没东西可标，就退回东西档，别让人对着空画布
+    state.scene = "objects";
+    renderSteps();
+    state.boxes = boxesForScene(state.allBoxes, "objects");
+    state.wordCounts = new Map(state.boxes.map(function (b3) { return [b3.word, 1]; }));
+    buildEntries();
+    draw();
+    renderEntries();
+    capRight.innerHTML = state.boxes.length + ' ' + sceneUnit() + '<i class="dot"></i>' + sceneTag();
+    showNotice("<b>这一档在这张图里没找到能标的。</b>画面里没什么动作或特征的时候会这样，换一张信息多一点的照片更合适。");
+    syncSentencePane();
+    return;
+  }
+  if (!silent && state.img) handleSource("image", state.img, state.photoName);
+}
+
+function setMode(mode, silent, noSave){
+  if (mode === "cloud" && state.cloudOk === false) mode = "local";
+  state.mode = mode;
+  if (!noSave) { try { localStorage.setItem(MODE_KEY, mode); } catch (e) {} }
+  Array.prototype.forEach.call(document.querySelectorAll("#modeSeg .seg-btn"), function (b) {
+    b.classList.toggle("on", b.getAttribute("data-mode") === mode);
+  });
+  $("toolbar").classList.toggle("is-cloud", mode === "cloud");
+  Array.prototype.forEach.call(document.querySelectorAll("#modeSeg .seg-btn"), function (b) {
+    if (b.getAttribute("data-mode") === "cloud") b.disabled = (state.cloudOk === false);
+  });
+  // 本机检测认不出动作和形容，这两档直接置灰，免得点了没反应
+  Array.prototype.forEach.call(document.querySelectorAll("#stepBar .step"), function (b) {
+    if (b.getAttribute("data-scene") !== "objects") {
+      b.title = mode === "local" ? "这一档要靠云端模型，本机检测说不出来" : "";
+    }
+  });
+  renderSteps();
+  if (!silent && state.img) handleSource("image", state.img, state.photoName);
+}
+
+function updateCloudUI(){
+  const el = $("cloudState");
+  if (!el) return;
+  if (state.cloudOk === true) {
+    el.textContent = "云端已连接 · " + (state.cloudNote || "");
+    el.className = "pill ok";
+  } else if (state.cloudOk === false) {
+    el.textContent = "云端未连接 · 点这里重试";
+    el.className = "pill bad";
+  } else {
+    el.textContent = "检查中…";
+    el.className = "pill";
+  }
+}
+
+const TAP_PROMPT = "图中有一个红色圆圈，圆圈正中心有一个实心红点。只看红点落在哪一个物体上，回答那一个物体的英文名：先给 1–2 个英文名词，再给中文，英文在前，用竖线分隔，例如 water bottle|水瓶。圆圈只是用来定位，圆圈范围内的其它东西都不要提；不要解释、不要句子、不要列举；实在看不清就回答 unknown|看不清。";
+
+function parseTap(text){
+  let s = String(text || "").replace(/```[a-zA-Z]*/g, "").trim();
+  const o = s.indexOf("{"), ob = s.lastIndexOf("}");
+  if (o > -1 && ob > o) {
+    try {
+      const d = JSON.parse(s.slice(o, ob + 1).replace(/[“”]/g, '"'));
+      const e0 = d.en || d.english || d.word;
+      if (e0) return { en: String(e0), zh: String(d.zh || d.chinese || "") };
+    } catch (e) {}
+  }
+  const segs = s.split(/[|｜]/).map(function (x) {
+    return x.replace(/^[\s"'“”]+/, "").replace(/[。.，,；;：:\s"'“”]+$/g, "").trim();
+  }).filter(Boolean);
+  const isZh = function (p) { return /[\u4e00-\u9fa5]/.test(p); };
+  const isEn = function (p) { return /^[A-Za-z][A-Za-z\s\-']*$/.test(p); };
+  let en = "", zh = "";
+  segs.forEach(function (p) {
+    if (!en && isEn(p)) en = p;
+    else if (!zh && isZh(p)) zh = p;
+  });
+  if (!en) { const m = s.match(/([A-Za-z][A-Za-z\s\-']{0,28})/); if (m) en = m[1].trim(); }
+  if (!zh) { const m = s.match(/([\u4e00-\u9fa5]{1,10})/); if (m) zh = m[1]; }
+  return en ? { en: en, zh: zh } : null;
+}
+
+/* 点图片上的某个位置 → 只问那一个东西叫什么 */
+async function queryAt(pt){
+  if (state.busy || !state.img) return;
+  if (state.cloudOk !== true) {
+    const ok = await pingCloud();
+    updateCloudUI();
+    if (!ok) {
+      showNotice("<b>点查要连云端。</b>先双击目录里的「启动.bat」，再回来点。");
+      return;
+    }
+  }
+  const img = state.img;
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  const xPct = clampNum(pt.x / canvas.width * 100, 0, 100);
+  const yPct = clampNum(pt.y / canvas.height * 100, 0, 100);
+  // 整张图 + 红圈标记：模型看得到上下文，比截局部更不容易认错
+  const maxSide = 1024;
+  const sc = Math.min(1, maxSide / Math.max(W, H));
+  const cw = Math.round(W * sc), chh = Math.round(H * sc);
+  const c = document.createElement("canvas");
+  c.width = cw; c.height = chh;
+  const cx = c.getContext("2d");
+  cx.drawImage(img, 0, 0, cw, chh);
+  const px = xPct / 100 * cw, py = yPct / 100 * chh;
+  const rad = Math.max(16, Math.min(cw, chh) * 0.045);
+  cx.strokeStyle = "rgba(226,62,46,.95)";
+  cx.lineWidth = Math.max(2, cw * 0.004);
+  cx.beginPath(); cx.arc(px, py, rad, 0, Math.PI * 2); cx.stroke();
+  cx.beginPath(); cx.arc(px, py, Math.max(2, rad * 0.12), 0, Math.PI * 2); cx.fillStyle = "rgba(226,62,46,.95)"; cx.fill();
+
+  state.pending = { x: xPct, y: yPct };
+  state.busy = true;
+  draw();
+  try {
+    const r = await fetch(CLOUD_BASE + "/api/name", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: c.toDataURL("image/jpeg", 0.86), prompt: TAP_PROMPT })
+    });
+    const j = await r.json().catch(function () { return {}; });
+    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+    const hit = parseTap(j.text);
+    if (!hit || /unknown|看不清/i.test(hit.en)) {
+      showNotice("<b>这一点没看清。</b>点到物体的正中间再试一次。");
+      return;
+    }
+    addPointLabel(hit.en, hit.zh, xPct, yPct, true);
+    hideNotice();
+  } catch (err) {
+    showNotice("<b>点查失败：</b>" + esc(String((err && err.message) || err)));
+  } finally {
+    state.pending = null;
+    state.busy = false;
+    draw();
+  }
+}
+
+function addPointLabel(en0, zh0, xPct, yPct, viaTap){
+  const en = String(en0 || "").toLowerCase().trim()
+    .replace(/^(a|an|the)\s+/, "").replace(/[.。,;；:：]+$/, "");
+  if (!en) return;
+  const existed = state.boxes.filter(function (b) { return b.word.toLowerCase() === en; })[0];
+  if (existed) {
+    // 点查时圈到的范围偏大，可能把旁边已有的东西也报出来。
+    // 这时候绝不改旧标签的位置，否则越点越乱。
+    if (viaTap) {
+      speak(existed.word);
+      showNotice("<b>「" + esc(existed.word) + "」图上已经有了。</b>想查别的东西，往旁边错开一点点再点。");
+      return;
+    }
+    const ax = existed.anchor ? existed.anchor.x : (existed.box.xmin + existed.box.xmax) / 2;
+    const ay = existed.anchor ? existed.anchor.y : (existed.box.ymin + existed.box.ymax) / 2;
+    const far = Math.abs(ax - xPct) > 8 || Math.abs(ay - yPct) > 8;
+    if (far) {
+      // 你在画面另一个地方点了同一个词 → 认为是在纠正位置
+      existed.anchor = { x: xPct, y: yPct };
+      existed.box = { xmin: xPct - 1.6, ymin: yPct - 1.6, xmax: xPct + 1.6, ymax: yPct + 1.6 };
+      existed.tapped = true;
+      buildEntries();
+      draw();
+      renderEntries();
+      speak(existed.word);
+      showNotice("<b>「" + esc(existed.word) + "」已挪到你点的位置。</b>");
+      return;
+    }
+    speak(existed.word);
+    showNotice("<b>「" + esc(existed.word) + "」已经在画面上了。</b>位置不对的话，点它真正所在的地方，标签会挪过去。");
+    return;
+  }
+  const dict = DICT[en] || {};
+  const bx = {
+    label: en, word: dict.w || en, ipa: dict.ipa || dictIpa(en), pos: dict.pos || "n.",
+    zh: String(zh0 || dict.zh || "").trim(), eg: dict.eg || "", score: 1,
+    anchor: { x: xPct, y: yPct },
+    box: { xmin: xPct - 1.6, ymin: yPct - 1.6, xmax: xPct + 1.6, ymax: yPct + 1.6 },
+    tapped: true,
+    tapSeq: ++state.tapSeq
+  };
+  state.boxes.push(bx);
+  state.wordCounts.set(bx.word, 1);
+  buildEntries();
+  draw();
+  renderEntries();
+  capRight.innerHTML = state.boxes.length + ' 个词<i class="dot"></i>含点查补充';
+  btnExport.disabled = false;
+  // 不自动朗读：词先出来让你自己念，想听发音再点喇叭/跟读
+}
+
+window.__ll = { state: state, queryAt: queryAt, draw: draw, hitTest: hitTest };
+
+/* 自检用（正常使用不受影响）：?hittest=50,80 → 识别完成后把该点的命中结果写到 #hittestResult */
+(function () {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("hittest")) return;
+  const px = parseFloat(q.get("hittest").split(",")[0]), py = parseFloat(q.get("hittest").split(",")[1]);
+  let n = 0;
+  const timer = setInterval(function () {
+    n++;
+    if (n > 90) { clearInterval(timer); return; }
+    if (!state.boxes.length || !state.chips.length) return;
+    clearInterval(timer);
+    const x = px / 100 * canvas.width, y = py / 100 * canvas.height;
+    const hit = hitTest(x, y);
+    const c0 = state.chips[0];
+    const hit0 = hitTest(c0.x + c0.w / 2, c0.y + c0.h / 2);
+    const out = "HITTEST=" + (hit ? hit.word : "null")
+      + " | CHIP0=" + (hit0 ? hit0.word : "null")
+      + " | CHIPS=" + state.chips.length
+      + " | BOXES=" + state.boxes.map(function (b) { return b.word; }).join("/");
+    const el = document.createElement("div");
+    el.id = "hittestResult";
+    el.textContent = out;
+    document.body.appendChild(el);
+    document.title = out;
+  }, 400);
+})();
+
+/* 自检用：?probe=1 识别完成后把全套统计写到 title */
+(function () {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("probe")) return;
+  let n = 0;
+  const timer = setInterval(function () {
+    n++;
+    if (n > 150) { clearInterval(timer); return; }
+    if (!state.allBoxes.length) return;
+    clearInterval(timer);
+    const c = function (k) {
+      return state.allBoxes.filter(function (b) { return (b.kind || "n") === k; }).length;
+    };
+    document.title = "PROBE n=" + c("n") + " v=" + c("v") + " a=" + c("a")
+      + " | now=" + state.boxes.length + " | scene=" + (state.sceneSentence || "-");
+    const target = q.get("switch");
+    if (target) {
+      target.split(",").forEach(function (t) {
+        const t0 = performance.now();
+        setScene(t, true, true);
+        const dt = Math.round(performance.now() - t0);
+        document.title += " | " + t + " " + dt + "ms n=" + state.boxes.length +
+          " pane=" + ($("sentPane").hidden ? "off" : "on") +
+          " list=" + ($("entries").style.display === "none" ? "off" : "on");
+      });
+    }
+  }, 400);
+})();
+
+/* 自检用：?fakeTap=door,handle → 假装点查出这几个词，检查编号是否接在最后 */
+(function () {
+  const q = new URLSearchParams(location.search);
+  const ft = q.get("fakeTap");
+  if (!ft) return;
+  let n = 0;
+  const timer = setInterval(function () {
+    n++;
+    if (n > 90) { clearInterval(timer); return; }
+    if (!state.boxes.length || !canvas.width) return;
+    clearInterval(timer);
+    ft.split(",").forEach(function (w, k) {
+      addPointLabel(w, "测试", 22 + k * 9, 28 + k * 11, true);
+    });
+    document.title = "FAKETAP=" + state.boxes.map(function (b) { return b.num + ":" + b.word; }).join(" | ");
+  }, 400);
+})();
+
+/* 自检用：?demoTap=bicycle 或 ?demoTap=50,80 → 把“识别中”的红圈画在该处，只画不发请求（截图看圈大小） */
+(function () {
+  const q = new URLSearchParams(location.search);
+  const dt = q.get("demoTap");
+  if (!dt) return;
+  let n = 0;
+  const timer = setInterval(function () {
+    n++;
+    if (n > 90) { clearInterval(timer); return; }
+    if (!state.boxes.length || !canvas.width) return;
+    clearInterval(timer);
+    let px = 50, py = 50;
+    if (/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(dt)) {
+      px = parseFloat(dt.split(",")[0]); py = parseFloat(dt.split(",")[1]);
+    } else {
+      const hit = state.boxes.filter(function (b) { return b.word.toLowerCase() === dt.toLowerCase(); })[0];
+      if (hit) { px = (hit.box.xmin + hit.box.xmax) / 2; py = (hit.box.ymin + hit.box.ymax) / 2; }
+    }
+    state.pending = { x: px, y: py };
+    draw();
+    document.title = "DEMOTAP=" + px.toFixed(1) + "," + py.toFixed(1);
+  }, 400);
+})();
+
+function mobileReveal(){
+  try {
+    if (!window.matchMedia('(max-width: 820px)').matches) return;
+    frame.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {}
+}
+
+/* ---------- 9. 主流程 ---------- */
+async function handleSource(kind, payload, name){
+  if (state.busy) return;
+  hideNotice();
+  state.busy = true;
+  btnExport.disabled = true;
+  state.hoverWord = null;
+  state.focusedWord = null;
+  state.openWord = null;
+  state.revealed.clear();
+  // 新的一张图 = 从第一步重新走，不带上一张的进度
+  state.unlocked = 1;
+  state.buildParts = [];
+  if (!window.__fixedScene && state.scene !== "objects") {
+    state.scene = "objects";
+    try { localStorage.setItem(SCENE_KEY, "objects"); } catch (e) {}
+  }
+  renderSteps();
+
+  try {
+    setOverlay("正在读取照片", "", 0, true);
+    let img, url;
+    if (kind === "image") {
+      img = payload; url = payload.src;
+    } else {
+      url = (kind === "file") ? blobUrlFromFile(payload) : await blobUrlFromRemote(payload);
+      img = await loadImageEl(url);
+    }
+    state.img = img;
+    state.photoName = name || "photo";
+
+    dropzone.hidden = true;
+    canvas.hidden = false;
+    frame.classList.remove("is-empty");
+    $("tapRow").hidden = false;
+    state.boxes = [];
+    state.allBoxes = [];
+    state.sceneSentence = "";
+    state.spRevealed = false;
+    state.buildParts = [];
+    if (state.scene === "sentence") syncSentencePane();
+    draw();
+    fitPhotoSize();
+
+    if (state.mode === "cloud") {
+      setOverlay("云端看图", "视觉模型正在看懂这张画面：先想清楚在发生什么，再拆成东西、动作、形容…", 0, true);
+      await new Promise(function (r) { setTimeout(r, 30); });
+      try {
+        // 本机 DETR 只用来校准名词的位置；没加载过就不为这个去下 41MB
+        const detTask = (state.detector
+          ? localCands(url, img).catch(function () { return []; })
+          : Promise.resolve([]));
+        // 两路并发：场景句 + 名词 / 动作 + 形容
+        const full = await cloudNameAll(img);
+        state.sceneSentence = full.scene || "";
+        if (!full.items.length) throw new Error("模型没给出可用的词");
+        let all = buildCloudBoxes(full.items, "n");
+        // 名词不够 10 个就再要一轮（只补名词，动作和形容够说明一张图了）
+        let rounds = 0;
+        const nounCount = function () {
+          return all.filter(function (b) { return b.kind === "n"; }).length;
+        };
+        while (nounCount() < 10 && rounds < 2) {
+          rounds++;
+          const have = all.filter(function (b) { return b.kind === "n"; })
+            .map(function (b) { return b.word; }).join(", ");
+          const extra = await cloudName(img,
+            CLOUD_PROMPT + "上一轮已经列了这些：" + have +
+            "。这次请只列画面里还没提到的其他物体，至少 6 个，不要重复上面的，格式同上，只输出 JSON 数组。"
+          ).catch(function () { return []; });
+          if (!extra.length) break;
+          all = all.concat(buildCloudBoxes(extra, "n"));
+        }
+        if (!all.length) throw new Error("解析不出词名");
+        // 两轮各自去过重，合到一起还要再收一遍：同一辆电动车别占两个编号
+        all = mergeDupes(all);
+        const locals = await detTask;
+        // 本机校准只认名词，短语拿去比对会张冠李戴
+        snapToLocal(all.filter(function (b) { return b.kind === "n"; }), locals);
+        let boxes = boxesForScene(all, state.scene);
+        // 这一档这次没东西可标（比如画面里没什么动作），退回东西档，别让人对着空画布
+        if (!boxes.length && state.scene !== "objects") {
+          state.scene = "objects";
+          boxes = boxesForScene(all, "objects");
+          renderSteps();
+        }
+        hideOverlay();
+        applyCloud(boxes, all);
+        mobileReveal();
+        capLeft.innerHTML = "Specimen —　<b>" + stamp() + "</b>　·　" + all.length + " 个候选" +
+          (locals.length ? "　·　本机校准 " + locals.length : "");
+        // 框先照原样画出来，再在后台单独问一次坐标；回来只挪框，不重排词条
+        refineBoxesAsync(img, all);
+        return;
+      } catch (err) {
+        hideOverlay();
+        if (location.search.indexOf("probe") >= 0) {
+          document.title = "ERR " + String((err && err.message) || err);
+        }
+        setMode("local", true, true);
+        showNotice("<b>云端这一步没成功，先用本机检测顶上。</b>原因：" + esc(String((err && err.message) || err)) +
+          "。<br>云端模式要先双击目录里的「启动.bat」把本地代理开起来，再打开它给的网址。");
+      }
+    }
+
+    let detector;
+    try {
+      detector = await loadDetector();
+    } catch (err) {
+      const msg = String((err && err.message) || err);
+      hideOverlay();
+      if (msg.indexOf("LIB:") === 0) {
+        showNotice("<b>识别库没加载成功。</b>这个页面第一次打开需要联网加载识别库（约 850KB）。检查网络后刷新重试；如果你是用本地文件方式打开的，也可能是浏览器拦了跨域模块，换 Chrome 打开，或者告诉我，我给你配一个本地启动脚本。");
+      } else {
+        showNotice("<b>模型下载失败。</b>首次使用需要联网下载约 41MB 的识别模型。检查网络后点「换一张」重试。");
+      }
+      capLeft.textContent = "Specimen —　模型未就绪";
+      return;
+    }
+
+    setOverlay("正在识别画面", "在照片里找物体…", 0, true);
+    await new Promise(function (r) { setTimeout(r, 30); });
+
+    const out = await detector(url, { threshold: 0.2, percentage: true });
+    state.raw = normalizeBoxes(Array.isArray(out) ? out : [], img.naturalWidth || img.width, img.naturalHeight || img.height);
+
+    applyThreshold();
+    hideOverlay();
+    mobileReveal();
+    capLeft.innerHTML = "Specimen —　<b>" + stamp() + "</b>　·　" + state.raw.length + " 个候选";
+  } catch (err) {
+    hideOverlay();
+    const msg = String((err && err.message) || err);
+    if (msg === "IMAGE") {
+      showNotice("<b>这张图读不出来。</b>换一张 JPG / PNG 试试。");
+    } else {
+      showNotice("<b>出错了：</b>" + msg);
+    }
+  } finally {
+    state.busy = false;
+  }
+}
+
+/* 坐标统一成 0–100 的百分比：兼容「0–1 归一化 / 0–100 百分比 / 原图像素」三种输出 */
+function normalizeBoxes(list, w, h){
+  let maxC = 0;
+  list.forEach(function (d) {
+    if (!d || !d.box) return;
+    maxC = Math.max(maxC,
+      Math.abs(d.box.xmin || 0), Math.abs(d.box.ymin || 0),
+      Math.abs(d.box.xmax || 0), Math.abs(d.box.ymax || 0));
+  });
+  let sx = 1, sy = 1;
+  if (maxC > 0 && maxC <= 1.5) { sx = sy = 100; }
+  else if (maxC > 100.5) { sx = 100 / Math.max(1, w); sy = 100 / Math.max(1, h); }
+  return list.map(function (d) {
+    if (!d || !d.box) return d;
+    const cl = function (v) { return Math.max(0, Math.min(100, v)); };
+    return {
+      score: d.score, label: d.label,
+      box: {
+        xmin: cl(d.box.xmin * sx), ymin: cl(d.box.ymin * sy),
+        xmax: cl(d.box.xmax * sx), ymax: cl(d.box.ymax * sy)
+      }
+    };
+  });
+}
+
+function iou(a, b){
+  const x1 = Math.max(a.xmin, b.xmin), y1 = Math.max(a.ymin, b.ymin);
+  const x2 = Math.min(a.xmax, b.xmax), y2 = Math.min(a.ymax, b.ymax);
+  const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  const areaA = Math.max(0, a.xmax - a.xmin) * Math.max(0, a.ymax - a.ymin);
+  const areaB = Math.max(0, b.xmax - b.xmin) * Math.max(0, b.ymax - b.ymin);
+  const uni = areaA + areaB - inter;
+  return uni <= 0 ? 0 : inter / uni;
+}
+
+function applyThreshold(){
+  const cands = [];
+  state.raw
+    .filter(function (d) { return d && d.score >= state.threshold && d.box; })
+    .sort(function (a, b) { return b.score - a.score; })
+    .forEach(function (d) {
+      // 同一类且几乎重合的框只留分数最高的那个
+      const dup = cands.some(function (k) { return k.label === d.label && iou(k.box, d.box) > 0.6; });
+      if (dup) return;
+      const key = d.label;
+      const dict = DICT[key] || { w: key, ipa: "", pos: "", zh: "", eg: "" };
+      cands.push({
+        label: key, score: d.score, box: d.box,
+        word: dict.w, ipa: dict.ipa, pos: dict.pos, zh: dict.zh, eg: dict.eg
+      });
+    });
+
+  // 每个词在图里出现几次（cands 已按分数从高到低）
+  const counts = new Map();
+  cands.forEach(function (c) { counts.set(c.word, (counts.get(c.word) || 0) + 1); });
+  state.wordCounts = counts;
+
+  // 默认每个词只留一个框（取分数最高的），画面才干净
+  state.boxes = state.dedupe
+    ? cands.filter(function (c, i) { return cands.findIndex(function (x) { return x.word === c.word; }) === i; })
+    : cands;
+
+  buildEntries();
+  draw();
+  renderEntries();
+  const words = new Set(state.boxes.map(function (b) { return b.word; }));
+  capRight.innerHTML = words.size + ' 个词<i class="dot"></i>' + cands.length + " 个物体";
+  btnExport.disabled = state.boxes.length === 0;
+  if (!state.raw.length) {
+    showNotice("<b>这张图里没找到能识别的物体。</b>它只认日常常见的东西（杯子、书本、电脑、桌椅、食物、植物、动物、车……）。换个角度、拍近一点，或者把阈值往下调。");
+  }
+}
+
+function buildEntries(){
+  const map = new Map();
+  state.boxes.forEach(function (b, i) {
+    if (!map.has(b.word)) {
+      map.set(b.word, {
+        word: b.word, ipa: b.ipa, pos: b.pos, zh: b.zh, eg: b.eg, count: 0, idxs: [], anchor: b.anchor || null,
+        aliases: (b.aliases || []).slice(),
+        tapped: b.tapped ? 1 : 0, tapSeq: b.tapSeq || 0
+      });
+    }
+    const e = map.get(b.word);
+    e.idxs.push(i);
+    if (b.aliases && b.aliases.length) {
+      b.aliases.forEach(function (a) { if (a && a !== e.word && e.aliases.indexOf(a) < 0) e.aliases.push(a); });
+    }
+    if (b.tapped) { e.tapped = 1; if (b.tapSeq) e.tapSeq = b.tapSeq; }
+  });
+  map.forEach(function (e) {
+    e.count = (state.wordCounts && state.wordCounts.get(e.word)) || 1;
+  });
+  const byPos = function (a, b) {
+    const ay = a.anchor ? a.anchor.y : 999, by = b.anchor ? b.anchor.y : 999;
+    const ax = a.anchor ? a.anchor.x : 999, bx = b.anchor ? b.anchor.x : 999;
+    return (Math.round(ay / 8) - Math.round(by / 8)) || (ax - bx);
+  };
+  state.entries = [...map.values()].sort(function (a, b) {
+    // 点查出来的词一律排在最后，按点出来的先后接续编号，不参与画面位置排序
+    if (a.tapped !== b.tapped) return a.tapped - b.tapped;
+    if (a.tapped) return (a.tapSeq || 0) - (b.tapSeq || 0);
+    if (state.mode === "cloud") return byPos(a, b);
+    return (b.count - a.count) || a.word.localeCompare(b.word);
+  });
+  // 画面上的编号与右侧词条编号保持一致
+  const order = new Map();
+  state.entries.forEach(function (e, i) { order.set(e.word, i + 1); });
+  state.boxes.forEach(function (b) { b.num = order.get(b.word) || 1; });
+  schedulePrefetch();
+}
+
+/* ===== 预取：识别完就悄悄把这一批词查好，点的时候直接出，不用等 ===== */
+const prefetched = new Set();
+let prefetchTimer = null;
+
+function schedulePrefetch(){
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(function () {
+    if (state.scene !== "objects") return;   // 动作 / 形容是短语，英英词典查不到，别白跑请求
+    const words = [];
+    state.entries.forEach(function (e) {
+      const w = String(e.word || "").trim();
+      const k = w.toLowerCase();
+      if (w && !dictStore[k] && !prefetched.has(k)) { prefetched.add(k); words.push(w); }
+    });
+    if (words.length) prefetchDicts(words);
+  }, 600);
+}
+
+async function prefetchDicts(words){
+  try {
+    const r = await fetch(CLOUD_BASE + "/api/dict-batch?words=" + encodeURIComponent(words.slice(0, 30).join(",")));
+    if (!r.ok) return;
+    const j = await r.json();
+    const items = j.items || {};
+    let changed = false;
+    Object.keys(items).forEach(function (k) {
+      const v = items[k];
+      if (!v || v.error === "network") return;
+      dictStore[k.toLowerCase()] = v;
+      changed = true;
+    });
+    if (changed) dictPersist();
+    // 词典回来了：把刚才还缺音标的词条补上（照片里新出现的词本来没有内置音标）
+    if (changed) {
+      let filled = false;
+      (state.entries || []).forEach(function (e) {
+        if (e.ipa) return;
+        const d = dictStore[String(e.word).toLowerCase()];
+        if (d && d.ipa) { e.ipa = d.ipa; filled = true; }
+      });
+      const typing = document.activeElement && document.activeElement.classList
+        && document.activeElement.classList.contains("qin");
+      if (filled && !typing) renderEntries();
+    }
+    // 用户正停在这几个词上等着，立刻把它填上
+    if (state.openWord) {
+      const k = state.openWord.toLowerCase();
+      const panel = findPanel(state.openWord);
+      if (panel && dictStore[k]) panel.innerHTML = dictHTML(state.openWord, dictStore[k]);
+    }
+  } catch (e) {}
+}
+
+/* 有些词不在这份内置词表里（tree、storefront 这种），音标只能靠词典接口补 */
+function dictIpa(word){
+  const d = dictStore[String(word || "").toLowerCase()];
+  return (d && d.ipa) ? d.ipa : "";
+}
+
+/* ---------- 10. 绘制 ---------- */
+const FONT_MONO = '"IBM Plex Mono", Consolas, monospace';
+const FONT_WORD = 'Newsreader, Georgia, "Times New Roman", serif';
+const FONT_ZH = '"Noto Serif SC", "Songti SC", serif';
+
+/* 把词标签贴在圆点旁边：四个基本方向各试一遍，每个方向再上下挪几次，
+   躲开已经占位的圆点和标签；实在躲不开才退回原位。 */
+function placeChipBeside(ax, ay, w, h, dotR, occ, cw, ch){
+  const off = dotR * 2.05, step = Math.max(6, h * 0.62);
+  const base = [
+    { x: ax + off, y: ay - h / 2 },
+    { x: ax - off - w, y: ay - h / 2 },
+    { x: ax - w / 2, y: ay - off - h },
+    { x: ax - w / 2, y: ay + off }
+  ];
+  const hitAny = function (r) {
+    return occ.some(function (p) {
+      return !(r.x + r.w < p.x || p.x + p.w < r.x || r.y + r.h < p.y || p.y + p.h < r.y);
+    });
+  };
+  // 所有空位都试一遍，挑离圆点最近的那个。原来"撞上就往下挪"会一路挪到图外，
+  // 词跟东西对不上，才显得乱。
+  let best = null, bestD = Infinity;
+  for (let s = 0; s < base.length; s++) {
+    for (let k = 0; k < 13; k++) {
+      const dir = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2);
+      const r = {
+        x: Math.max(2, Math.min(base[s].x, cw - w - 2)),
+        y: Math.max(2, Math.min(base[s].y + dir * step, ch - h - 2)),
+        w: w, h: h
+      };
+      if (hitAny(r)) continue;
+      const d = Math.hypot(r.x + w / 2 - ax, r.y + h / 2 - ay);
+      if (d < bestD) { bestD = d; best = r; }
+    }
+  }
+  if (best) return best;
+  // 实在没空位：贴回圆点右侧，宁可压一点，也别飞到别处去
+  return {
+    x: Math.max(2, Math.min(ax + off, cw - w - 2)),
+    y: Math.max(2, Math.min(ay - h / 2, ch - h - 2)),
+    w: w, h: h
+  };
+}
+
+function chipRectFor(box, cw, ch, fs, chipW, chipH, placed, anchor){
+  if (anchor) {
+    const ax = anchor.x, ay = anchor.y, off = Math.max(6, fs * 0.9);
+    const cands = [
+      { x: ax + off, y: ay - chipH / 2 },
+      { x: ax - off - chipW, y: ay - chipH / 2 },
+      { x: ax - chipW / 2, y: ay - off - chipH },
+      { x: ax - chipW / 2, y: ay + off }
+    ];
+    for (let c = 0; c < cands.length; c++) {
+      let x = Math.max(2, Math.min(cands[c].x, cw - chipW - 2));
+      let y = cands[c].y;
+      for (let k = 0; k < 5; k++) {
+        const r = { x: x, y: y, w: chipW, h: chipH };
+        const hit = placed.some(function (p) {
+          return !(r.x + r.w < p.x || p.x + p.w < r.x || r.y + r.h < p.y || p.y + p.h < r.y);
+        });
+        if (!hit && y > 1 && y + chipH < ch - 1) return r;
+        y += (c < 2) ? (chipH + 3) * (k % 2 ? -1 : 1) : -(chipH + 3);
+      }
+    }
+    return {
+      x: Math.max(2, Math.min(ax + off, cw - chipW - 2)),
+      y: Math.max(2, Math.min(ay - chipH / 2, ch - chipH - 2)),
+      w: chipW, h: chipH
+    };
+  }
+  const x0 = box.xmin / 100 * cw, y0 = box.ymin / 100 * ch;
+  const x1 = box.xmax / 100 * cw, y1 = box.ymax / 100 * ch;
+  const gap = Math.max(2, fs * 0.12);
+  const cands = [
+    { x: x0, y: y0 - chipH - gap },
+    { x: x0, y: y0 + gap },
+    { x: x0, y: y1 + gap },
+    { x: x0, y: y1 - chipH - gap }
+  ];
+  for (let c = 0; c < cands.length; c++) {
+    let x = Math.max(2, Math.min(cands[c].x, cw - chipW - 2));
+    let y = cands[c].y;
+    for (let k = 0; k < 6; k++) {
+      const r = { x: x, y: y, w: chipW, h: chipH };
+      const hit = placed.some(function (p) {
+        return !(r.x + r.w < p.x || p.x + p.w < r.x || r.y + r.h < p.y || p.y + p.h < r.y);
+      });
+      if (!hit && y > 1 && y + chipH < ch - 1) return r;
+      y += (cands[c].y === y0 - chipH - gap) ? -(chipH + 2) : (chipH + 2);
+    }
+  }
+  return { x: Math.max(2, Math.min(x0, cw - chipW - 2)), y: Math.max(2, y0 + 2), w: chipW, h: chipH };
+}
+
+/* 照片尺寸按窗口剩下的地方算：先定高度，宽度跟着照片比例走。
+   照片 + 标本条 + 提示行合成一张卡片，整张卡片跟右边词条贴在一起居中，
+   所以不会再出现“图在左栏正中、右边空出一条没人管”的样子。 */
+function fitPhotoSize(){
+  if (!state.img) return;
+  const bw = canvas.width, bh = canvas.height;
+  if (!bw || !bh) return;
+  const lay = document.querySelector(".layout");
+  const sc = document.querySelector(".stage-col");
+  if (window.innerWidth < 1080) {          // 窄屏走纵向排版，尺寸交回 CSS
+    canvas.style.width = ""; canvas.style.height = "";
+    if (lay) lay.style.height = "";
+    if (sc) sc.style.width = "";
+    return;
+  }
+  const dock = document.getElementById("toolbarDock");
+  const head = document.querySelector(".masthead");
+  const dockH = dock ? dock.offsetHeight : 0;
+  const headH = head ? head.offsetHeight : 0;
+  const chrome = 44;                        // 大纸的上下内边距 + 一点余量
+  const availH = Math.max(280, window.innerHeight - headH - dockH - 8 - chrome);
+  const availW = Math.max(240, window.innerWidth - 392 - 96);
+  const ratio = bw / bh;
+  let h = availH, w = h * ratio;
+  if (w > availW) { w = availW; h = w / ratio; }
+  w = Math.round(w); h = Math.round(h);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  if (lay) lay.style.height = Math.round(Math.max(320, h + chrome)) + "px";
+  if (sc) sc.style.width = Math.round(w + 40) + "px";
+  if (location.search.indexOf("dbg=1") >= 0) {
+    document.title = "DBG bw=" + bw + " bh=" + bh + " w=" + w + " h=" + h +
+      " innerH=" + window.innerHeight + " head=" + headH + " dock=" + dockH +
+      " r=" + canvas.getBoundingClientRect().width + "x" + canvas.getBoundingClientRect().height;
+  }
+}
+window.addEventListener("resize", function () {
+  clearTimeout(window.__fitT);
+  window.__fitT = setTimeout(function () { fitPhotoSize(); draw(); }, 140);
+});
+
+function draw(){
+  if (!state.img) return;
+  const img = state.img;
+  const MAX = 1800;
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const s = Math.min(1, MAX / Math.max(w, h));
+  const cw = canvas.width = Math.max(1, Math.round(w * s));
+  const ch = canvas.height = Math.max(1, Math.round(h * s));
+
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.drawImage(img, 0, 0, cw, ch);
+
+  // 调试用（?frame=1）：把改框预览调出来看坐标，正常使用不会走到这里
+  if (window.__frameDemo === undefined) window.__frameDemo = location.search.indexOf("frame=") >= 0;
+  if (window.__frameDemo && !state.frameEdit && state.boxes.length && !window.__frameDone) {
+    window.__frameDone = true;
+    if (location.search.indexOf("frame=2") >= 0) {
+      applyFrame(state.boxes[0].word, { xmin: 30, ymin: 55, xmax: 62, ymax: 88 });
+    } else {
+      state.frameEdit = {
+        word: state.boxes[0].word, drawing: true,
+        x0: cw * 0.18, y0: ch * 0.42, x1: cw * 0.46, y1: ch * 0.78
+      };
+    }
+  }
+
+  // 改框模式独占画面：只画图和这一层框，免得被下面各分支的 return 跳过、也免得圆点挡住
+  if (state.frameEdit) {
+    try { drawFrameEdit(cw, ch); } catch (err) {
+      var _fe = document.getElementById("__dbg");
+      if (_fe) _fe.textContent = "FRAME-ERR " + err.message;
+    }
+    return;
+  }
+
+  function drawPending(){
+    if (!state.pending) return;
+    const ax = state.pending.x / 100 * cw, ay = state.pending.y / 100 * ch;
+    const r = Math.max(16, Math.min(cw, ch) * 0.045);   // 和真正发给模型的红圈一致，看到多大就是多大
+    ctx.save();
+    // 范围填充：让“模型只按这么大一块看”这件事一眼看得见
+    ctx.beginPath(); ctx.arc(ax, ay, r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(168,51,31,.09)";
+    ctx.fill();
+    // 双色描边（米白垫底 + 朱红线芯），深色夜景上也看得清
+    ctx.setLineDash([7, 6]);
+    ctx.strokeStyle = "rgba(245,242,233,.85)";
+    ctx.lineWidth = Math.max(3.4, cw * 0.0042);
+    ctx.stroke();
+    ctx.strokeStyle = "#A8331F";
+    ctx.lineWidth = Math.max(1.9, cw * 0.0021);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // 圆心红点：模型就是按这个点判断“是哪个东西”
+    ctx.beginPath(); ctx.arc(ax, ay, Math.max(2.6, r * 0.12), 0, Math.PI * 2);
+    ctx.fillStyle = "#A8331F"; ctx.fill();
+    ctx.restore();
+    const fsz = Math.max(11, Math.round(cw * 0.013));
+    ctx.fillStyle = "#A8331F";
+    ctx.font = "500 " + fsz + "px " + FONT_MONO;
+    ctx.textAlign = "center";
+    ctx.fillText("识别中…", ax, ay - r - Math.max(8, fsz * 0.5));
+    ctx.textAlign = "left";
+  }
+
+  if (!state.boxes.length) { drawPending(); return; }
+
+  // 手机上画面只有 350px 宽，12 个文字标签会把图糊满：改用编号圆点，词放在下面列表
+  const dense = !state.exporting && canvas.clientWidth > 0 && canvas.clientWidth < 520;
+  // 自测模式：电脑上也先只给编号，自己说出名字，再点开核对
+  const quizDots = !state.exporting && state.quiz;
+
+  if (dense || quizDots) {
+    const scale = cw / Math.max(1, canvas.clientWidth);
+    const dotR = Math.min(cw * 0.032, Math.max(9, 13 * scale));
+    state.chips = [];
+    const dotRects = [], labelJobs = [];
+    const bigArrows = [];
+    // 两个物体挨得很近时，编号会叠成一团。圆点沿连线推开一点，再用细线接回物体本身。
+    const placedDots = [];
+    const minD = dotR * 2.62;
+    const avoidDot = function (x0, y0, k) {
+      let x = x0, y = y0;
+      for (let round = 0; round < 8; round++) {
+        let moved = false;
+        placedDots.forEach(function (o) {
+          const vx = x - o.x, vy = y - o.y;
+          const dist = Math.hypot(vx, vy);
+          if (dist < minD) {
+            // 完全重合时按黄金角散开，方向稳定（不随机），每次重画位置一致
+            const ang = dist < 0.5 ? (k + 1) * 2.399 : Math.atan2(vy, vx);
+            const push = (minD - dist) * 0.7 + 0.6;
+            x += Math.cos(ang) * push;
+            y += Math.sin(ang) * push;
+            moved = true;
+          }
+        });
+        if (!moved) break;
+      }
+      x = Math.max(dotR + 1, Math.min(cw - dotR - 1, x));
+      y = Math.max(dotR + 1, Math.min(ch - dotR - 1, y));
+      placedDots.push({ x: x, y: y });
+      return { x: x, y: y };
+    };
+    state.boxes.forEach(function (b, i) {
+      const ax0 = (b.anchor ? b.anchor.x : (b.box.xmin + b.box.xmax) / 2) / 100 * cw;
+      const ay0 = (b.anchor ? b.anchor.y : (b.box.ymin + b.box.ymax) / 2) / 100 * ch;
+      const dp = avoidDot(ax0, ay0, i);
+      const ax = dp.x, ay = dp.y;
+      // 把圆点真正的像素位置存下来：双击改框要靠它认"你点的是哪一个"
+      b._dx = ax; b._dy = ay; b._dr = dotR;
+      const isHot = (state.hoverWord || state.focusedWord) && b.word === (state.focusedWord || state.hoverWord);
+      // 自测时默认一个框都不画（11 个框一起出来太乱）；只在你悬停某个编号/词条、
+      // 或者光标正停在右边那一条的输入框里时，把那一块的框亮出来
+      const frameOn = quizDots && (state.showAllFrames || ((state.hoverWord || state.focusedWord) && b.word === (state.focusedWord || state.hoverWord)));
+      if (frameOn) {
+        const bx0 = b.box.xmin / 100 * cw, by0 = b.box.ymin / 100 * ch;
+        const bw0 = Math.max(4, b.box.xmax / 100 * cw - bx0);
+        const bh0 = Math.max(4, b.box.ymax / 100 * ch - by0);
+        // 桌子、招牌这种本来就占满大半张图的：框照样画，只是收细一点，
+        // 不然你根本看不出这个词指的是哪一块
+        const bigObj = b.box && ((b.box.xmax - b.box.xmin) * (b.box.ymax - b.box.ymin) > 3500);
+        {
+          ctx.save();
+        // 框内几乎不提亮，避免糊住物体本身
+        ctx.fillStyle = isHot ? "rgba(168,51,31,.07)" : "rgba(245,242,233,.05)";
+        ctx.fillRect(bx0, by0, bw0, bh0);
+        // 整框：先压一道米白描边、再叠细红线。这样不锈钢台面和深色裤子上都看得见
+        ctx.setLineDash([7, 6]);
+        ctx.strokeStyle = isHot ? "rgba(245,242,233,.74)" : "rgba(245,242,233,.36)";
+        ctx.lineWidth = bigObj ? 2.0 : 3.2;
+        ctx.strokeRect(bx0, by0, bw0, bh0);
+        ctx.strokeStyle = isHot ? "rgba(168,51,31,.95)" : "rgba(168,51,31,.5)";
+        ctx.lineWidth = bigObj ? 1.4 : 2.0;
+        ctx.strokeRect(bx0, by0, bw0, bh0);
+        // 四角括弧：同样双色，加长加粗，扫一眼就知道范围
+        ctx.setLineDash([]);
+        ctx.lineCap = "square";
+        ctx.lineJoin = "miter";
+        const arm = Math.max(12, Math.min(bw0, bh0) * 0.28);
+        ctx.beginPath();
+        ctx.moveTo(bx0, by0 + arm); ctx.lineTo(bx0, by0); ctx.lineTo(bx0 + arm, by0);
+        ctx.moveTo(bx0 + bw0 - arm, by0); ctx.lineTo(bx0 + bw0, by0); ctx.lineTo(bx0 + bw0, by0 + arm);
+        ctx.moveTo(bx0 + bw0, by0 + bh0 - arm); ctx.lineTo(bx0 + bw0, by0 + bh0);
+        ctx.lineTo(bx0 + bw0 - arm, by0 + bh0);
+        ctx.moveTo(bx0 + arm, by0 + bh0); ctx.lineTo(bx0, by0 + bh0); ctx.lineTo(bx0, by0 + bh0 - arm);
+        ctx.strokeStyle = isHot ? "rgba(245,242,233,.85)" : "rgba(245,242,233,.45)";
+        ctx.lineWidth = 6.2;
+        ctx.stroke();
+        ctx.strokeStyle = isHot ? "#A8331F" : "rgba(168,51,31,.72)";
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+          ctx.restore();
+        }
+        // 框大得离谱的时候（tree 罩住整栋楼那种），框只能说明"模型划了多大一块"，
+        // 说不清"它到底认的是哪儿"。所以补一个小箭头指到它认定的那个点，
+        // 先记下来，等标签都画完再画，不然会被标签盖住。
+        if (bigObj) {
+          bigArrows.push({ x: ax0, y: ay0, L: Math.max(34, Math.min(cw, ch) * 0.058) });
+        }
+      }
+      // 编号被推开过：一条细线接回物体真正的位置，下面点一个小红点
+      if (Math.hypot(ax - ax0, ay - ay0) > 1.5) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(20,20,17,.55)";
+        ctx.lineWidth = Math.max(1, dotR * 0.085);
+        ctx.beginPath();
+        ctx.moveTo(ax0, ay0); ctx.lineTo(ax, ay);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(ax0, ay0, Math.max(1.6, dotR * 0.15), 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(168,51,31,.92)";
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ax, ay, dotR, 0, Math.PI * 2);
+      ctx.fillStyle = isHot ? "#A8331F" : "rgba(20,20,17,.92)";
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.5, dotR * 0.22);
+      ctx.strokeStyle = "rgba(255,255,255,.95)";
+      ctx.stroke();
+      ctx.restore();
+      const num = String(b.num || (i + 1)).padStart(2, "0");
+      ctx.fillStyle = "#F5F2E9";
+      ctx.font = "600 " + Math.round(dotR * 1.05) + "px " + FONT_MONO;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(num, ax, ay + 0.5);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      state.chips.push({ b: b, x: ax - dotR * 1.7, y: ay - dotR * 1.7, w: dotR * 3.4, h: dotR * 3.4 });
+      dotRects.push({ x: ax - dotR * 1.7, y: ay - dotR * 1.7, w: dotR * 3.4, h: dotR * 3.4, ax: ax, ay: ay });
+
+      // 自测核对过的词：把词条贴在圆点旁边，一直留着；手机上刚点过的临时浮现
+      const keep = quizDots && state.revealed.has(b.word);
+      const flashOn = state.flash && state.flash.word === b.word && Date.now() - state.flash.t < 2400;
+      if (keep || flashOn) {
+        const fs2 = Math.round(dotR * 1.25);
+        ctx.font = "600 " + fs2 + "px " + FONT_WORD;
+        labelJobs.push({ b: b, ax: ax, ay: ay, fs2: fs2, tw: ctx.measureText(b.word).width, pad: fs2 * 0.55 });
+      }
+    });
+    // 标签单独排一遍：相邻两个物体离得近时，后画的标签自动绕开前一个，不再互相压住
+    const occ = dotRects.slice();
+    labelJobs.forEach(function (j) {
+      const w = j.tw + j.pad * 2, h = j.fs2 * 2.1;
+      const r = placeChipBeside(j.ax, j.ay, w, h, dotR, occ, cw, ch);
+      occ.push(r);
+      // 标签躲远了就牵一根线过去：不然看不出这个词指的是哪一块
+      const ccx = r.x + w / 2, ccy = r.y + h / 2;
+      const lvx = j.ax - ccx, lvy = j.ay - ccy;
+      const llen = Math.hypot(lvx, lvy);
+      if (llen > dotR * 1.5) {
+        const sx = lvx ? (w / 2) / Math.abs(lvx) : Infinity;
+        const sy = lvy ? (h / 2) / Math.abs(lvy) : Infinity;
+        const sc = Math.min(sx, sy);
+        const ex = ccx + lvx * sc, ey = ccy + lvy * sc;
+        const ux = lvx / llen, uy = lvy / llen;
+        ctx.save();
+        ctx.strokeStyle = "rgba(25,26,22,.62)";
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(j.ax - ux * (dotR + 1.5), j.ay - uy * (dotR + 1.5));
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 0.97;
+      ctx.fillStyle = "#F5F2E9";
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(r.x, r.y, w, h, 3); ctx.fill(); }
+      else { ctx.fillRect(r.x, r.y, w, h); }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(168,51,31,.75)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(r.x + 0.5, r.y + 0.5, w - 1, h - 1);
+      ctx.fillStyle = "#191A16";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(j.b.word, r.x + j.pad, r.y + j.fs2 * 1.05);
+      ctx.textBaseline = "alphabetic";
+      // 词标签本身也要能点：不然揭开的词只能点那个小圆点，容易点空
+      state.chips.push({ b: j.b, x: r.x, y: r.y, w: w, h: h });
+    });
+    // 大框的小箭头压在最后画：这一笔是"就是这儿"，不能被任何标签压住
+    bigArrows.forEach(function (a) {
+      const L = a.L, ex = a.x, ey = a.y;
+      const sx = ex + L * 1.35, sy = ey - L * 1.35;
+      const ux = ex - sx, uy = ey - sy, ul = Math.hypot(ux, uy) || 1;
+      const nx = ux / ul, ny = uy / ul, head = L * 0.34;
+      const pass = function (w, color, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = w;
+        ctx.setLineDash([]);
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ex - nx * head, ey - ny * head);
+        ctx.stroke();
+        const px = -ny, py = nx;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - nx * head + px * head * 0.6, ey - ny * head + py * head * 0.6);
+        ctx.lineTo(ex - nx * head - px * head * 0.6, ey - ny * head - py * head * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      pass(Math.max(5, L * 0.17), "rgba(245,242,233,.92)", 0.9);
+      pass(Math.max(2.2, L * 0.075), "#A8331F", 1);
+    });
+    drawPending();
+    return;
+  }
+
+  const fs = Math.max(11, Math.round(cw * 0.0138));
+  const numSize = Math.max(9, Math.round(fs * 0.6));
+  const zhSize = Math.max(9, Math.round(fs * 0.74));
+  const padX = Math.round(fs * 0.42);
+  const chipH = Math.round(fs * 1.62);
+  const gapNum = Math.round(fs * 0.38);
+  const gapZh = Math.round(fs * 0.42);
+
+  // 先把每个框的几何与文字量算好
+  const items = state.boxes.map(function (b, i) {
+    const x0 = b.box.xmin / 100 * cw, y0 = b.box.ymin / 100 * ch;
+    const x1 = b.box.xmax / 100 * cw, y1 = b.box.ymax / 100 * ch;
+    const bw = Math.max(2, x1 - x0), bh = Math.max(2, y1 - y0);
+    const it = { b: b, i: i, x0: x0, y0: y0, bw: bw, bh: bh, area: bw * bh };
+    it.anchor = b.anchor ? { x: b.anchor.x / 100 * cw, y: b.anchor.y / 100 * ch } : null;
+    it.num = String(b.num || (i + 1)).padStart(2, "0");
+    ctx.font = "500 " + numSize + "px " + FONT_MONO;
+    it.numW = ctx.measureText(it.num).width;
+    ctx.font = "600 " + fs + "px " + FONT_WORD;
+    it.wordW = ctx.measureText(b.word).width;
+    it.zhW = 0;
+    if (state.showZh && b.zh) {
+      ctx.font = "400 " + zhSize + "px " + FONT_ZH;
+      it.zhW = ctx.measureText(b.zh).width;
+    }
+    it.chipW = Math.round(padX * 2 + it.numW + gapNum + it.wordW + (it.zhW ? gapZh + it.zhW : 0));
+    return it;
+  });
+
+  // 小框先占标签位置（小框标注更精确），再按从大到小绘制，小框压在大框上
+  const placed = [];
+  const chipHits = [];
+  items.slice().sort(function (a, b) { return a.area - b.area; }).forEach(function (it) {
+    it.rect = chipRectFor(it.b.box, cw, ch, fs, it.chipW, chipH, placed, it.anchor);
+    placed.push(it.rect);
+    chipHits.push({ b: it.b, x: it.rect.x, y: it.rect.y, w: it.rect.w, h: it.rect.h });
+  });
+  state.chips = chipHits;
+
+  items.slice().sort(function (a, b) { return b.area - a.area; }).forEach(function (it) {
+    const b = it.b, isHot = (state.hoverWord || state.focusedWord) && b.word === (state.focusedWord || state.hoverWord);
+    const rect = it.rect;
+
+    if (it.anchor) {
+      // 云端命名：用一个点标在物体上，再用引线接到标签
+      const ax = it.anchor.x, ay = it.anchor.y;
+      const lx = Math.max(rect.x, Math.min(ax, rect.x + rect.w));
+      const ly = Math.max(rect.y, Math.min(ay, rect.y + rect.h));
+      ctx.strokeStyle = isHot ? "rgba(168,51,31,.95)" : "rgba(20,20,17,.72)";
+      ctx.lineWidth = Math.max(1, fs * 0.07);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(lx, ly); ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(ax, ay, Math.max(3, fs * 0.21), 0, Math.PI * 2);
+      ctx.fillStyle = isHot ? "#A8331F" : "rgba(20,20,17,.9)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.92)";
+      ctx.lineWidth = Math.max(1.2, fs * 0.1);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "rgba(255,255,255,.85)";
+      ctx.lineWidth = Math.max(2, fs * 0.17);
+      ctx.strokeRect(it.x0, it.y0, it.bw, it.bh);
+      ctx.strokeStyle = isHot ? "#A8331F" : "rgba(20,20,17,.92)";
+      ctx.lineWidth = Math.max(1.1, fs * (isHot ? 0.12 : 0.075));
+      ctx.strokeRect(it.x0, it.y0, it.bw, it.bh);
+    }
+    ctx.globalAlpha = 0.97;
+    ctx.fillStyle = isHot ? "#F7EDE7" : "#F5F2E9";
+    if (ctx.roundRect) {
+      ctx.beginPath(); ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 1.5); ctx.fill();
+    } else {
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = isHot ? "rgba(168,51,31,.9)" : "rgba(25,26,22,.34)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
+
+    const baseY = rect.y + rect.h / 2;
+    ctx.textBaseline = "middle";
+    let tx = rect.x + padX;
+
+    ctx.fillStyle = "#A8331F";
+    ctx.font = "500 " + numSize + "px " + FONT_MONO;
+    ctx.fillText(it.num, tx, baseY + 0.5);
+    tx += it.numW + gapNum;
+
+    ctx.fillStyle = "#191A16";
+    ctx.font = "600 " + fs + "px " + FONT_WORD;
+    ctx.fillText(b.word, tx, baseY + 0.5);
+    tx += it.wordW;
+
+    if (it.zhW) {
+      tx += gapZh;
+      ctx.fillStyle = "#6A6A5E";
+      ctx.font = "400 " + zhSize + "px " + FONT_ZH;
+      ctx.fillText(b.zh, tx, baseY + 1);
+    }
+  });
+
+  drawPending();
+}
+
+/* 改框模式：双击编号进来，在画面上自己拖一个矩形。
+   模型估的框靠不住的时候，这一下是唯一能 100% 准的路子。 */
+function drawFrameEdit(cw, ch){
+  const fe = state.frameEdit;
+  if (!fe || !cw) return;
+  const b = (state.boxes || []).filter(function (x) { return x.word === fe.word; })[0] ||
+            (state.allBoxes || []).filter(function (x) { return x.word === fe.word; })[0];
+  ctx.save();
+  if (b && b.box) {
+    const x0 = b.box.xmin / 100 * cw, y0 = b.box.ymin / 100 * ch;
+    const x1 = b.box.xmax / 100 * cw, y1 = b.box.ymax / 100 * ch;
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = "rgba(245,242,233,.75)";
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = "#A8331F";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.setLineDash([]);
+  }
+  if (fe.drawing) {
+    const x0 = Math.min(fe.x0, fe.x1), y0 = Math.min(fe.y0, fe.y1);
+    const w = Math.abs(fe.x1 - fe.x0), h = Math.abs(fe.y1 - fe.y0);
+    ctx.fillStyle = "rgba(168,51,31,.14)";
+    ctx.fillRect(x0, y0, w, h);
+    ctx.strokeStyle = "rgba(245,242,233,.92)";
+    ctx.lineWidth = 3.2;
+    ctx.strokeRect(x0, y0, w, h);
+    ctx.strokeStyle = "#A8331F";
+    ctx.lineWidth = 1.9;
+    ctx.strokeRect(x0, y0, w, h);
+  }
+  const msg = fe.drawing ? "松开鼠标，就用这一块"
+    : ("改「" + fe.word + "」的框：按住鼠标拖一个矩形　·　Esc 取消");
+  const fsz = Math.max(12, Math.round(cw * 0.014));
+  ctx.font = "500 " + fsz + "px " + FONT_MONO;
+  const tw = ctx.measureText(msg).width;
+  const padX = fsz * 0.7, padY = fsz * 0.5;
+  const bw = tw + padX * 2, bh = fsz + padY * 2;
+  const bx = Math.max(4, (cw - bw) / 2), by = Math.max(4, fsz * 0.9);
+  ctx.fillStyle = "rgba(25,26,22,.88)";
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = "#F5F2E9";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(msg, bx + bw / 2, by + bh / 2);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.restore();
+}
+
+function applyFrame(word, box){
+  const fix = function (arr) {
+    (arr || []).forEach(function (b) {
+      if (b.word !== word) return;
+      b.box = { xmin: box.xmin, ymin: box.ymin, xmax: box.xmax, ymax: box.ymax };
+      b.anchor = { x: (box.xmin + box.xmax) / 2, y: (box.ymin + box.ymax) / 2 };
+      b.userBox = true;   // 复核回来别再把它覆盖掉
+    });
+  };
+  fix(state.boxes);
+  fix(state.allBoxes);
+}
+
+/* ---------- 11. 词条列表 ---------- */
+const STAR_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 3.6l2.6 5.6 6 .7-4.5 4.2 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.9l6-.7z"></path></svg>';
+const STAR_FILL_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.3"><path d="M12 3.6l2.6 5.6 6 .7-4.5 4.2 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.9l6-.7z"></path></svg>';
+const SPK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"></path><path d="M15.5 8.5a5 5 0 010 7"></path><path d="M18 6a8.5 8.5 0 010 12"></path></svg>';
+
+function esc(s){
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function renderEntries(){
+  const list = state.entries.filter(function (e) {
+    return state.filter === "all" || state.saved.has(e.word);
+  });
+  lexTotal.innerHTML = list.length + "<small>entries</small>";
+  savedNum.textContent = String(state.saved.size);
+
+  if (!list.length) {
+    entriesEl.innerHTML = "";
+    emptyLex.style.display = "block";
+    emptyLex.innerHTML = state.filter === "saved"
+      ? "<b>No saved words</b>点词条右侧的星标，把想记的词收进来；收藏存在你自己的浏览器里。"
+      : "<b>No entries yet</b>照片里出现的物体会在这里排成词条：音标、词性、意思、一句例句。<br>点词头可以听发音，点右侧星标把它加进收藏。<br><br>云端模式认得几十种常见物件（含蒸笼、汤勺、店招、栏杆这类）；<br>本机模式只有 80 类：杯子、书本、电脑、桌椅、食物、植物、动物、车辆……";
+    return;
+  }
+  emptyLex.style.display = "none";
+
+  const quizBar = $("quizBar");
+  if (quizBar) quizBar.hidden = !(state.quiz && list.length > 0);
+  updateQuizBtn();
+
+  entriesEl.innerHTML = list.map(function (e, i) {
+    const isSaved = state.saved.has(e.word);
+    const hot = (state.hoverWord === e.word || state.focusedWord === e.word) ? " hot" : "";
+    const open = state.openWord === e.word;
+    const idx = String(i + 1).padStart(2, "0");
+    const cached = dictStore[e.word.toLowerCase()];
+    // 自测模式下，没核对过的词只留编号——先自己说
+    const shown = !state.quiz || state.revealed.has(e.word);
+    // 动作 / 形容是短语，英英词典查不到，词头就不做成可点的（免得点了空等）
+    const phrase = state.scene !== "objects";
+    return '<li class="entry' + hot + (open && shown ? " open" : "") + (shown ? "" : " masked") +
+        '" data-word="' + esc(e.word) + '">' +
+      '<div class="idx">' + idx + '</div>' +
+      '<div class="entry-main">' +
+        '<div class="wordrow">' +
+          (shown
+            ? (phrase
+                ? '<span class="word static">' + esc(e.word) + '</span>'
+                : '<button class="word" data-say="' + esc(e.word) + '" title="点击看英文释义">' + esc(e.word) + '</button>') +
+              (e.ipa ? '<span class="ipa">' + esc(e.ipa) + '</span>' : '') +
+              (e.aliases && e.aliases.length ? '<span class="alias">· ' + e.aliases.map(esc).join(' · ') + '</span>' : '') +
+              '<span class="count">' + (e.count > 1 ? "×" + e.count : "") + '</span>' +
+              '<button class="icon-btn" data-speak="' + esc(e.word) + '" title="朗读" aria-label="朗读 ' + esc(e.word) + '">' + SPK_SVG + '</button>'
+            : '<input class="qin" type="text" data-q="' + esc(e.word) + '" placeholder="想到什么就打进来" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="第 ' + idx + ' 个词的英文">' +
+              '<button class="qcheck" data-check="' + esc(e.word) + '" title="打对了回车也行">核对</button>' +
+              '<button class="qpeek" data-peek="' + esc(e.word) + '" title="不用清空，直接看答案">答案</button>') +
+          '<button class="icon-btn' + (isSaved ? ' saved' : '') + '" data-save="' + esc(e.word) + '" title="收藏" aria-pressed="' + isSaved + '" aria-label="收藏 ' + esc(e.word) + '">' + (isSaved ? STAR_FILL_SVG : STAR_SVG) + '</button>' +
+        '</div>' +
+        (shown
+          ? '<div class="meta">' +
+              (e.pos ? '<span class="pos">' + esc(e.pos) + '</span>' : '') +
+              (state.showZh ? '<span>' + esc(e.zh || "—") + '</span>' : '') +
+              '<button class="follow" data-follow="' + esc(e.word) + '" title="先正常读一遍，再慢速读一遍，跟着念">↻ 跟读</button>' +
+            '</div>'
+          : '') +
+        (shown && e.eg ? '<div class="eg">' + esc(e.eg) + '</div>' : '') +
+        (shown && open && !phrase ? '<div class="ed" data-ed="' + esc(e.word) + '">' +
+          (cached ? dictHTML(e.word, cached) : '<div class="ed-loading">Looking it up in the dictionary…</div>') +
+        '</div>' : '') +
+      '</div>' +
+    '</li>';
+  }).join("");
+}
+
+/* ===== 英英词典：点单词，看英文怎么解释它 ===== */
+const DICT_LS = "lens-lexicon.dict.v3";
+let dictStore = {};
+try { dictStore = JSON.parse(localStorage.getItem(DICT_LS)) || {}; } catch (e) { dictStore = {}; }
+
+function dictPersist(){
+  try {
+    const keys = Object.keys(dictStore);
+    if (keys.length > 400) keys.slice(0, 120).forEach(function (k) { delete dictStore[k]; });
+    localStorage.setItem(DICT_LS, JSON.stringify(dictStore));
+  } catch (e) {}
+}
+
+function dictLinks(word){
+  const w = encodeURIComponent(word);
+  return '<div class="ed-links">' +
+    '<a href="https://www.learnersdictionary.com/definition/' + w + '" target="_blank" rel="noopener">Learner\u2019s Dictionary</a>' +
+    '<a href="https://dictionary.cambridge.org/dictionary/english/' + w + '" target="_blank" rel="noopener">Cambridge</a>' +
+    '<a href="https://youglish.com/pronounce/' + w + '/english" target="_blank" rel="noopener">YouGlish</a>' +
+  '</div>';
+}
+
+const POS_MAP = {
+  "noun": "noun", "n.": "noun", "n": "noun",
+  "verb": "verb", "v.": "verb", "v": "verb",
+  "adjective": "adjective", "adj.": "adjective", "adj": "adjective",
+  "adverb": "adverb", "adv.": "adverb", "adv": "adverb",
+  "preposition": "preposition", "prep.": "preposition",
+  "n-count": "countable noun", "n-uncount": "uncountable noun",
+  "n-sing": "singular noun", "n-plural": "plural noun", "n-proper": "proper noun",
+  "phr": "phrase", "phrase": "phrase",
+  "pronoun": "pronoun", "conjunction": "conjunction", "interjection": "interjection"
+};
+function posLabel(p){
+  const k = String(p || "").trim().toLowerCase();
+  return POS_MAP[k] || k || "noun";
+}
+
+function dictHTML(word, data){
+  let html = '<div class="ed-head"><span class="ed-kicker">English definition</span>' +
+    (data && data.source ? '<span class="ed-src">' + esc(data.source) + '</span>' : '') +
+    (data && data.via ? '<span class="ed-via">via \u201c' + esc(data.via) + '\u201d</span>' : '') + '</div>';
+  if (!data || data.found === false) {
+    if (data && (data.error === "network" || data.error === "timeout")) {
+      return html + '<div class="ed-err">本地词典代理这次没拿到释义（网络问题，不是没有这个词）。点一下词条重试。</div>' +
+        dictLinks(word);
+    }
+    return html +
+      '<div class="ed-err">这个词条在词典里没有（多是短语或专有名词）。去下面的 Learner\u2019s Dictionary 手查一次。</div>' +
+      dictLinks(word);
+  }
+  data.meanings.forEach(function (m) {
+    html += '<div class="ed-pos">' + esc(posLabel(m.pos)) + '</div>';
+    (m.defs || []).forEach(function (d, i) {
+      html += '<div class="ed-def"><span class="n">' + (i + 1) + '</span><span>' + esc(d.def) + '</span></div>';
+      if (d.eg) html += '<div class="ed-eg">\u201c' + esc(d.eg) + '\u201d</div>';
+    });
+  });
+  html += dictLinks(word);
+  html += '<div class="ed-tip">读一遍英文释义，再想想画面里那个东西——别先翻回中文。义项按常用度排，跟画面对不上就往下看第三条。</div>';
+  return html;
+}
+
+function findPanel(word){
+  const nodes = entriesEl.querySelectorAll("[data-ed]");
+  for (let i = 0; i < nodes.length; i++) {
+    if (nodes[i].dataset.ed === word) return nodes[i];
+  }
+  return null;
+}
+
+async function loadDef(word){
+  const panel = findPanel(word);
+  if (!panel) return;
+  const k = word.toLowerCase();
+  if (dictStore[k]) { panel.innerHTML = dictHTML(word, dictStore[k]); return; }
+  panel.innerHTML = '<div class="ed-loading">Looking it up… <span class="ed-slow">第一次查这个词要联网</span></div>';
+  const slowTimer = setTimeout(function () {
+    const cur = findPanel(word);
+    if (cur && cur.querySelector(".ed-loading")) {
+      cur.innerHTML = '<div class="ed-loading">Still looking… 网络有点慢，可以先点下面的 Learner\u2019s Dictionary。</div>' + dictLinks(word);
+    }
+  }, 2500);
+  try {
+    const r = await fetch(CLOUD_BASE + "/api/dict?word=" + encodeURIComponent(word));
+    const j = await r.json().catch(function () { return {}; });
+    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+    if (j.error !== "network") { dictStore[k] = j; dictPersist(); }
+    const cur = findPanel(word);
+    if (cur) cur.innerHTML = dictHTML(word, j);
+  } catch (err) {
+    const cur = findPanel(word);
+    if (cur) {
+      cur.innerHTML = '<div class="ed-err">查不到释义：' + esc(err.message || err) +
+        '。点下面去 Learners Dictionary 手查。</div>' + dictLinks(word);
+    }
+  } finally {
+    clearTimeout(slowTimer);
+  }
+}
+
+function toggleDef(word){
+  if (state.openWord === word) { state.openWord = null; renderEntries(); return; }
+  state.openWord = word;
+  renderEntries();
+  const li = entriesEl.querySelector('[data-word="' + CSS.escape(word) + '"]');
+  if (li && li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
+  loadDef(word);
+}
+
+/* ---------- 12. 导出 ---------- */
+function exportPNG(){
+  if (!state.boxes.length) return;
+  // 手机上是“编号圆点”的精简画法，导出时临时按完整版重画一张
+  const needFull = canvas.clientWidth > 0 && canvas.clientWidth < 520;
+  if (needFull) { state.exporting = true; draw(); }
+  canvas.toBlob(function (blob) {
+    if (needFull) { state.exporting = false; draw(); }
+    if (!blob) return;
+    const d = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+    const name = "lexicon-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".png";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }, "image/png");
+}
+
+/* ---------- 13. 事件 ---------- */
+function pickFile(input){ input.value = ""; input.click(); }
+
+$("btnPick").addEventListener("click", function () { pickFile($("filePick")); });
+$("btnCamera").addEventListener("click", function () { pickFile($("fileCam")); });
+$("btnSample").addEventListener("click", function () { handleSource("remote", SAMPLE_URL, "sample.jpg"); });
+
+/* 网址后面带 ?img=图片地址，打开就自动识别这张（方便分享和一键试跑） */
+try {
+  // ?scene=actions / adjectives：直接切到那一档（自己测试用）
+  const autoScene = new URLSearchParams(location.search).get("scene");
+  if (autoScene && (CLOUD_PROMPTS[autoScene] || autoScene === "sentence")) {
+    state.scene = autoScene;
+    window.__fixedScene = true;
+    state.unlocked = Math.max(state.unlocked, STEP_ORDER.indexOf(autoScene) + 1);
+    renderSteps();
+  }
+  // ?build=词1|词2：识别完替你把零件拼进句子（自己测试用）
+  const autoBuild = new URLSearchParams(location.search).get("build");
+  if (autoBuild) {
+    let bt = 0;
+    const tmB = setInterval(function () {
+      bt++;
+      if (state.sceneSentence && (state.allBoxes || []).length) {
+        clearInterval(tmB);
+        autoBuild.split("|").forEach(function (w) {
+          const all = state.allBoxes || [];
+          const hit = all.filter(function (b) {
+            const bw = b.word || b.label || "";
+            return bw === w || bw.indexOf(w) >= 0 || w.indexOf(bw) >= 0;
+          })[0];
+          if (hit) state.buildParts.push({ w: hit.word || hit.label, k: hit.kind || "n" });
+        });
+        state.spRevealed = true;
+        syncSentencePane();
+      } else if (bt > 150) clearInterval(tmB);
+    }, 400);
+  }
+  // ?sp=1：识别完把「说一句」的参考句揭开（自己测试用）
+  if (new URLSearchParams(location.search).get("sp") === "1") {
+    let sp = 0;
+    const tmSp = setInterval(function () {
+      sp++;
+      if (state.sceneSentence) {
+        clearInterval(tmSp);
+        state.spRevealed = true;
+        syncSentencePane();
+      } else if (sp > 150) clearInterval(tmSp);
+    }, 400);
+  }
+  const autoImg = new URLSearchParams(location.search).get("img");
+  if (autoImg) setTimeout(function () { handleSource("remote", autoImg, "auto.jpg"); }, 900);
+  // ?frames=1：把「全部框」打开（自己测试用）
+  if (new URLSearchParams(location.search).get("frames") === "1") {
+    state.showAllFrames = true;
+    const fb0 = $("quizFrames");
+    if (fb0) { fb0.classList.add("on"); fb0.setAttribute("aria-pressed", "true"); }
+  }
+  // ?reveal=1：识别完整批揭开（自己测试用）
+  if (new URLSearchParams(location.search).get("reveal") === "1") {
+    let rv = 0;
+    const tmRev = setInterval(function () {
+      rv++;
+      if ((state.entries || []).length) {
+        clearInterval(tmRev);
+        state.entries.forEach(function (e) { state.revealed.add(e.word); });
+        renderEntries(); draw(); maybeUnlock();
+      } else if (rv > 120) clearInterval(tmRev);
+    }, 400);
+  }
+  // ?hover=word：识别完把鼠标"停"在这个词上（自己测试用）
+  const autoHover = new URLSearchParams(location.search).get("hover");
+  if (autoHover) {
+    let hh = 0;
+    const tmHover = setInterval(function () {
+      hh++;
+      const hit = (state.boxes || []).filter(function (b) {
+        return b.word === autoHover || b.label === autoHover;
+      })[0];
+      if (hit) { clearInterval(tmHover); state.hoverWord = hit.word; draw(); }
+      else if (hh > 120) clearInterval(tmHover);
+    }, 400);
+  }
+  // ?try=word：识别完自动替你打一次字（自己测试用，别写进说明书）
+  const autoTry = new URLSearchParams(location.search).get("try");
+  if (autoTry) {
+    let tt = 0;
+    const tmTry = setInterval(function () {
+      tt++;
+      if ((state.entries || []).length) {
+        clearInterval(tmTry);
+        // 填进第一条还没核对的格子里，走的是真实核对逻辑
+        const li0 = entriesEl.querySelector(".entry.masked");
+        const inp = li0 && li0.querySelector(".qin");
+        if (inp) { inp.value = (autoTry === "1" ? inp.dataset.q : autoTry); submitRow(inp, false); inp.blur(); }
+      } else if (tt > 120) clearInterval(tmTry);
+    }, 400);
+  }
+  // ?def=word：识别完直接展开这个词的英文释义（分享给同学时很有用）
+  const autoDef = new URLSearchParams(location.search).get("def");
+  if (autoDef) {
+    let tries = 0;
+    const timer = setInterval(function () {
+      tries++;
+      const hit = (state.entries || []).filter(function (e) {
+        return e.word.toLowerCase() === autoDef.toLowerCase();
+      })[0];
+      if (hit) {
+        clearInterval(timer);
+        if (state.quiz) { state.revealed.add(hit.word); draw(); }
+        toggleDef(hit.word);
+      }
+      else if (tries > 90) clearInterval(timer);
+    }, 400);
+  }
+} catch (e) {}
+
+$("filePick").addEventListener("change", function (e) {
+  const f = e.target.files && e.target.files[0];
+  if (f) handleSource("file", f, f.name);
+});
+$("fileCam").addEventListener("change", function (e) {
+  const f = e.target.files && e.target.files[0];
+  if (f) handleSource("file", f, f.name);
+});
+
+["dragover", "dragenter"].forEach(function (ev) {
+  document.addEventListener(ev, function (e) {
+    if (e.dataTransfer && e.dataTransfer.types && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") > -1) {
+      e.preventDefault();
+      frame.style.outline = "2px solid #A8331F";
+      frame.style.outlineOffset = "3px";
+    }
+  });
+});
+["dragleave", "drop"].forEach(function (ev) {
+  document.addEventListener(ev, function () { frame.style.outline = "none"; });
+});
+document.addEventListener("drop", function (e) {
+  if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  const f = Array.prototype.slice.call(e.dataTransfer.files).filter(function (x) { return /^image\//.test(x.type); })[0];
+  if (f) handleSource("file", f, f.name);
+});
+
+document.addEventListener("paste", function (e) {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].type && items[i].type.indexOf("image") === 0) {
+      const f = items[i].getAsFile();
+      if (f) { handleSource("file", f, "pasted.png"); e.preventDefault(); return; }
+    }
+  }
+});
+
+$("threshold").addEventListener("input", function (e) {
+  state.threshold = Number(e.target.value) / 100;
+  $("thVal").textContent = state.threshold.toFixed(2);
+  if (state.raw.length) { hideNotice(); applyThreshold(); }
+});
+
+$("showZh").addEventListener("change", function (e) {
+  state.showZh = e.target.checked;
+  e.target.closest(".switch").querySelector(".txt").textContent = state.showZh ? "英文 + 中文" : "仅英文";
+  renderEntries();
+  draw();
+});
+
+/* 自测模式：图上只给编号，词条先遮住；自己说完再点开核对 */
+function setQuiz(on){
+  state.quiz = !!on;
+  if (!state.quiz) state.revealed.clear();
+  const cb = $("quizMode");
+  if (cb) cb.checked = state.quiz;
+  try { localStorage.setItem("lens-lexicon.quiz.v1", state.quiz ? "1" : "0"); } catch (e) {}
+  if (typeof refreshTapHint === "function") refreshTapHint();
+  renderEntries();
+  draw();
+  renderSteps();
+}
+$("quizMode").addEventListener("change", function (e) { setQuiz(e.target.checked); });
+
+function quizAllShown(){
+  return state.entries.length > 0 && state.revealed.size >= state.entries.length;
+}
+function updateQuizBtn(){
+  const btn = $("quizToggleAll");
+  if (btn) btn.textContent = quizAllShown() ? "重新遮住" : "全部揭开";
+}
+$("quizToggleAll").addEventListener("click", function () {
+  if (quizAllShown()) {
+    state.revealed.clear();
+    state.openWord = null;
+  } else {
+    state.entries.forEach(function (e) { state.revealed.add(e.word); });
+  }
+  renderEntries();
+  draw();
+  maybeUnlock();
+});
+
+/* ===== 打字核对：想得到、但怕拼错时用。
+   只判"你想到的是不是画面里那个东西"，不打分、不记错题、不算正确率——
+   一旦开始统计对错，它就从"看图说词"变成了"单词默写"，那就跑偏了。 ===== */
+function qNorm(s){
+  return String(s || "").toLowerCase().trim()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[-_]/g, " ")
+    .replace(/[^a-z' ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function qSingular(w){
+  if (!w) return w;
+  if (/ies$/.test(w)) return w.slice(0, -3) + "y";
+  if (/(ses|xes|ches|shes|zes)$/.test(w)) return w.slice(0, -2);
+  if (/ss$/.test(w)) return w;
+  if (/s$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+function qLev(a, b){
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = [], cur = [], i, j;
+  for (j = 0; j <= n; j++) prev[j] = j;
+  for (i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n];
+}
+function quizMatch(raw){
+  const q = qNorm(raw);
+  if (!q) return null;
+  const list = state.entries || [];
+  let i, e, w;
+  for (i = 0; i < list.length; i++) {
+    if (qNorm(list[i].word) === q) return { word: list[i].word, kind: "exact" };
+  }
+  for (i = 0; i < list.length; i++) {
+    if (qSingular(qNorm(list[i].word)) === qSingular(q)) return { word: list[i].word, kind: "exact" };
+  }
+  const alias = SYN[q] || q;
+  for (i = 0; i < list.length; i++) {
+    w = qNorm(list[i].word);
+    if ((SYN[w] || w) === alias) return { word: list[i].word, kind: "synonym" };
+  }
+  let best = null, bestD = 999;
+  for (i = 0; i < list.length; i++) {
+    w = qNorm(list[i].word);
+    const d = qLev(q, w);
+    if (d < bestD) { bestD = d; best = list[i].word; }
+  }
+  if (best) {
+    const bw = qNorm(best);
+    const len = bw.length;
+    // 手滑一个字母：收。差两个字母：必须开头一样、且词够长，否则 table 会被认成 ladle
+    const close = bestD <= 1 ||
+      (bestD === 2 && bw.charAt(0) === q.charAt(0) && len >= 5) ||
+      (len >= 7 && bestD / len <= 0.25);
+    if (bestD === 0 || close) {
+      return { word: best, kind: bestD === 0 ? "exact" : "near" };
+    }
+  }
+  return null;
+}
+/* 一个东西可能有几个都对的名字（motorcycle / scooter）：写哪个都算对，答案一起给出来 */
+function aliasNames(word){
+  const e = (state.entries || []).filter(function (x) { return x.word === word; })[0];
+  const b = (state.boxes || []).filter(function (x) { return x.word === word; })[0];
+  const list = [word].concat((e && e.aliases) || (b && b.aliases) || []);
+  const out = [];
+  list.forEach(function (n) { if (n && out.indexOf(n) < 0) out.push(n); });
+  return out;
+}
+function answerLabel(word){
+  const names = aliasNames(word);
+  if (!names.length) return word;
+  if (names.length === 1) return names[0];
+  return names[0] + "（也可以说 " + names.slice(1).join(" / ") + "）";
+}
+function qBad(li, msg){
+  if (!li) return;
+  li.classList.add("qbad");
+  let m = li.querySelector(".qmsg");
+  if (!m) { m = document.createElement("div"); m.className = "qmsg"; li.querySelector(".entry-main").appendChild(m); }
+  m.textContent = msg;
+}
+/* ===== 揭答案之后的追问 =====
+   点「答案」＝ 不会。但"不会"有两种：一种是我根本看不出这个框指哪个东西，
+   那是标注的问题，得让我（做这个工具的人）知道；另一种是框没问题、词就是想不起来，
+   那个进错题本，反复滚。不问一句就把两种情况混在一起，两边都改不动。 */
+const WRONG_KEY = "lens-lexicon.wrong.v1";
+const REPT_KEY = "lens-lexicon.report.v1";
+function loadList(k){
+  try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function saveList(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function entryOf(word){
+  return (state.entries || []).filter(function (e) { return e.word === word; })[0] || null;
+}
+function refreshWrongCount(){
+  const btn = $("wrongBtn"), n = $("wrongN"), wp = $("wpCount");
+  const c = (state.wrong || []).length;
+  if (n) n.textContent = String(c);
+  if (wp) wp.textContent = String(c);
+  if (btn) btn.hidden = c === 0;
+}
+function askReason(word){
+  const li = entriesEl.querySelector('.entry[data-word="' + CSS.escape(word) + '"]');
+  if (!li) return;
+  const old = li.querySelector(".qask");
+  if (old) old.remove();
+  const box = document.createElement("div");
+  box.className = "qask";
+  box.innerHTML = '<span>是哪种？</span>' +
+    '<button data-why="word" data-w="' + esc(word) + '">不会这个词</button>' +
+    '<button data-why="box" data-w="' + esc(word) + '">框指歪了</button>' +
+    '<button data-why="skip">跳过</button>';
+  li.appendChild(box);
+}
+function addWrong(word){
+  const e = entryOf(word) || {};
+  const list = state.wrong || (state.wrong = loadList(WRONG_KEY));
+  if (!list.some(function (x) { return x.word === word; })) {
+    list.unshift({ word: word, ipa: e.ipa || "", zh: e.zh || "", eg: e.eg || "", at: Date.now() });
+    saveList(WRONG_KEY, list);
+  }
+  refreshWrongCount();
+  const feed = $("quizFeed");
+  if (feed) {
+    feed.className = "qb-feed ok";
+    feed.textContent = "「" + word + "」进了错题本，共 " + list.length + " 个。右上「错题」能翻。";
+  }
+}
+function addReport(word){
+  const e = entryOf(word) || {};
+  const b = (state.boxes || []).filter(function (x) { return x.word === word; })[0] || {};
+  const list = state.reports || (state.reports = loadList(REPT_KEY));
+  list.unshift({
+    word: word, zh: e.zh || "", at: Date.now(),
+    box: b.box ? [b.box.xmin, b.box.ymin, b.box.xmax, b.box.ymax] : null,
+    anchor: b.anchor || null
+  });
+  saveList(REPT_KEY, list.slice(0, 200));
+  const feed = $("quizFeed");
+  if (feed) {
+    feed.className = "qb-feed";
+    feed.textContent = "记下了：「" + word + "」这一框指得不准。这类记录会跟着导出的 txt 一起给我。";
+  }
+}
+function renderWrong(){
+  const box = $("wpList");
+  if (!box) return;
+  const list = state.wrong || [];
+  box.innerHTML = list.length ? list.map(function (x) {
+    return '<div class="wp-item">' +
+      '<button class="wp-w" data-say="' + esc(x.word) + '">' + esc(x.word) + '</button>' +
+      (x.ipa ? '<span class="wp-i">' + esc(x.ipa) + '</span>' : '') +
+      '<span class="wp-z">' + esc(x.zh || "") + '</span>' +
+      '<button class="wp-del" data-wdel="' + esc(x.word) + '" title="从错题本删掉">×</button></div>';
+  }).join("") : '<p class="wp-tip">还没有。点「答案」之后选「就是不会」，那个词就进来了。</p>';
+  refreshWrongCount();
+}
+function exportWrong(){
+  const w = state.wrong || [], r = state.reports || [];
+  const lines = ["镜头词条 · 错题本", "导出时间 " + new Date().toLocaleString("zh-CN"), ""];
+  lines.push("【错题 " + w.length + "】");
+  w.forEach(function (x, i) {
+    lines.push((i + 1) + ". " + x.word + (x.ipa ? "  " + x.ipa : "") + "  " + (x.zh || ""));
+    if (x.eg) lines.push("   " + x.eg);
+  });
+  lines.push("", "【框指得不准 " + r.length + "】");
+  r.forEach(function (x, i) {
+    lines.push((i + 1) + ". " + x.word + "  " + (x.zh || "") +
+      "  框 " + (x.box ? x.box.map(Math.round).join(",") : "无"));
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "错题本.txt";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+}
+
+function qOk(word, msg){
+  state.revealed.add(word);
+  // 揭答案之后不再抢焦点。以前这里会把光标自动送进下一条的输入框，
+  // 光标一走，左边亮的框就跟着跳到下一行，人只会以为自己点了 01 却亮了 02。
+  // 现在这一行先钉住，等你自己真的把鼠标挪走再说。
+  state.focusedWord = null;
+  state.hoverWord = word;
+  state.pin = { word: word, x: _mx, y: _my, t: Date.now() };
+  renderEntries();
+  draw();
+  maybeUnlock();
+  const feed = $("quizFeed");
+  if (feed) { feed.className = "qb-feed ok"; feed.textContent = msg; }
+}
+/* 单独一行核对：打对了回车，或者点这一行的「核对」；空着点「核对」＝直接看答案 */
+function submitRow(inp, force){
+  if (!inp) return;
+  const word = inp.dataset.q;
+  const li = inp.closest(".entry");
+  if (li) { li.classList.remove("qbad"); const m = li.querySelector(".qmsg"); if (m) m.remove(); }
+  const raw = (inp.value || "").trim();
+  if (!raw) {
+    if (!force) { inp.focus(); return; }
+    qOk(word, "已揭开 " + answerLabel(word) + "。想记住它，就点「跟读」念两遍。");
+    return;
+  }
+  if (/[\u4e00-\u9fa5]/.test(raw)) { qBad(li, "这是英文练习：先自己把它换成英文，再来核对。"); return; }
+  const target = qNorm(word);
+  if (qNorm(raw) === target) { qOk(word, "\u2713 " + answerLabel(word) + "，对了。"); return; }
+  // 同一件东西的另一个正规叫法，也算对
+  const names = aliasNames(word);
+  if (names.some(function (n) { return qNorm(n) === qNorm(raw); })) {
+    qOk(word, "\u2713 " + answerLabel(word) + "，都对。");
+    return;
+  }
+  const hit = quizMatch(raw);
+  if (hit && hit.word === word) { qOk(word, "拼写差一点，图上是 " + answerLabel(word) + "，已揭开。"); return; }
+  if (hit) { qBad(li, "“" + hit.word + "”是另一个编号的词，这一格还空着。"); return; }
+  qBad(li, "画面里没有匹配到这个词，再想想；实在想不出，空着点「核对」。");
+}
+// 「全部框」：默认关，只有想整体检查识别范围时才打开
+$("quizFrames").addEventListener("click", function () {
+  state.showAllFrames = !state.showAllFrames;
+  this.classList.toggle("on", state.showAllFrames);
+  this.setAttribute("aria-pressed", state.showAllFrames ? "true" : "false");
+  try { localStorage.setItem("lens-lexicon.frames.v1", state.showAllFrames ? "1" : "0"); } catch (e) {}
+  draw();
+});
+bindSentencePane();
+try {
+  if (localStorage.getItem("lens-lexicon.frames.v1") === "1") {
+    state.showAllFrames = true;
+    const fb = $("quizFrames");
+    if (fb) { fb.classList.add("on"); fb.setAttribute("aria-pressed", "true"); }
+  }
+} catch (e) {}
+try {
+  if (localStorage.getItem("lens-lexicon.quiz.v1") === "0") {
+    state.quiz = false;
+    $("quizMode").checked = false;
+  }
+} catch (e) {}
+
+$("dedupe").addEventListener("change", function (e) {
+  state.dedupe = e.target.checked;
+  e.target.closest(".switch").querySelector(".txt").textContent = state.dedupe ? "同词只标一次" : "显示全部实例";
+  if (state.raw.length) { hideNotice(); applyThreshold(); }
+});
+
+$("filters").addEventListener("click", function (e) {
+  const btn = e.target.closest(".filter-btn");
+  if (!btn) return;
+  state.filter = btn.dataset.filter;
+  Array.prototype.forEach.call($("filters").children, function (b) {
+    b.classList.toggle("on", b === btn);
+  });
+  renderEntries();
+});
+
+entriesEl.addEventListener("keydown", function (e) {
+  if (e.target && e.target.classList && e.target.classList.contains("qin")) {
+    if (e.key === "Enter") { e.preventDefault(); submitRow(e.target, false); }
+  }
+});
+/* 光标停在哪一格的输入框里，左边就亮着那一块的框——不用回头找编号 */
+entriesEl.addEventListener("focusin", function (e) {
+  const q = e.target.closest ? e.target.closest(".qin") : null;
+  if (!q) return;
+  state.pin = null;             // 人主动把光标放进来了，钉子就撤
+  state.focusedWord = q.dataset.q;
+  draw();
+  Array.prototype.forEach.call(entriesEl.children, function (el) {
+    el.classList.toggle("hot", el.dataset.word === state.focusedWord);
+  });
+});
+entriesEl.addEventListener("focusout", function (e) {
+  const q = e.target.closest ? e.target.closest(".qin") : null;
+  if (!q) return;
+  if (state.focusedWord === q.dataset.q) state.focusedWord = null;
+  draw();
+});
+entriesEl.addEventListener("click", function (e) {
+  const checkBtn = e.target.closest("[data-check]");
+  if (checkBtn) {
+    const li0 = checkBtn.closest(".entry");
+    const inp0 = li0 && li0.querySelector(".qin");
+    // 空着点「核对」＝直接看答案；写了东西就先对一对
+    if (inp0) submitRow(inp0, !inp0.value.trim());
+    return;
+  }
+  const peekBtn = e.target.closest("[data-peek]");
+  if (peekBtn) {
+    const w = peekBtn.dataset.peek;
+    qOk(w, "答案是 " + answerLabel(w) + "。");
+    // 揭开之后问一句：是不会这个词，还是框指得不对
+    askReason(w);
+    return;
+  }
+  const whyBtn = e.target.closest("[data-why]");
+  if (whyBtn) {
+    const kind = whyBtn.dataset.why;
+    const w = whyBtn.dataset.w || "";
+    const ask = whyBtn.closest(".qask");
+    if (kind === "skip") { if (ask) ask.remove(); return; }
+    if (kind === "box") addReport(w); else addWrong(w);
+    if (ask) {
+      ask.innerHTML = '<span>' + (kind === "box"
+        ? "已记下：这是框的问题，不是你。"
+        : "已放进错题本，之后可以回来滚。") + '</span>';
+    }
+    return;
+  }
+  const saveBtn = e.target.closest("[data-save]");
+  if (saveBtn) {
+    const w = saveBtn.dataset.save;
+    if (state.saved.has(w)) state.saved.delete(w); else state.saved.add(w);
+    persistSaved();
+    renderEntries();
+    return;
+  }
+  const followBtn = e.target.closest("[data-follow]");
+  if (followBtn) {
+    // 跟读：先正常速度念一遍，再慢速念一遍，方便模仿口型
+    const w = followBtn.dataset.follow;
+    speak(w, 0.92, function () {
+      setTimeout(function () { speak(w, 0.58); }, 320);
+    });
+    return;
+  }
+  const sayBtn = e.target.closest("[data-speak]");
+  if (sayBtn) {
+    const w = sayBtn.dataset.speak;
+    speak(w);
+    state.hoverWord = w;
+    draw();
+    return;
+  }
+  const wordBtn = e.target.closest("[data-say]");
+  if (wordBtn) {
+    const w = wordBtn.dataset.say;
+    speak(w);
+    state.hoverWord = w;
+    draw();
+    toggleDef(w);
+    return;
+  }
+  // 点词条空白处也能展开/收起，点释义区里的链接不算
+  const li = e.target.closest(".entry");
+  if (li && !e.target.closest(".ed") && !e.target.closest("a")) {
+    // 还没核对过的词条：点哪儿都不揭晓答案，只把左边那块的框亮出来、光标放进这一格
+    if (state.quiz && !state.revealed.has(li.dataset.word)) {
+      const inp = li.querySelector(".qin");
+      state.hoverWord = li.dataset.word;
+      draw();
+      Array.prototype.forEach.call(entriesEl.children, function (el) {
+        el.classList.toggle("hot", el.dataset.word === li.dataset.word);
+      });
+      if (inp && document.activeElement !== inp) inp.focus();
+      return;
+    }
+    toggleDef(li.dataset.word);
+  }
+});
+
+/* 揭答案时钉住的那一行，防止列表高度变化把左图的框带跑 */
+entriesEl.addEventListener("mousemove", function (e) {
+  // 刚揭过答案的那一行是钉住的：列表高度会因为多出一条追问而变，
+  // 鼠标其实没动，却被算到隔壁行，左图就莫名换了框。
+  const p = state.pin;
+  if (p) {
+    const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    if (moved < 14) { _mx = e.clientX; _my = e.clientY; return; }
+    state.pin = null;
+  }
+  _mx = e.clientX; _my = e.clientY;
+  const li = e.target.closest(".entry");
+  const w = li ? li.dataset.word : null;
+  if (w !== state.hoverWord) {
+    state.hoverWord = w;
+    draw();
+    Array.prototype.forEach.call(entriesEl.children, function (el) {
+      el.classList.toggle("hot", el.dataset.word === w);
+    });
+  }
+});
+entriesEl.addEventListener("mouseleave", function () {
+  if (state.hoverWord) {
+    state.hoverWord = null;
+    draw();
+    Array.prototype.forEach.call(entriesEl.children, function (el) { el.classList.remove("hot"); });
+  }
+});
+
+function canvasPoint(evt){
+  const r = canvas.getBoundingClientRect();
+  const x = (evt.clientX - r.left) / r.width * canvas.width;
+  const y = (evt.clientY - r.top) / r.height * canvas.height;
+  return { x: x, y: y };
+}
+function hitTest(x, y){
+  // 先认标签文字块：点在“01 bicycle”这种标签上，就是点这个词
+  const chips = state.chips || [];
+  for (let k = chips.length - 1; k >= 0; k--) {
+    const c = chips[k];
+    if (x >= c.x - 2 && x <= c.x + c.w + 2 && y >= c.y - 2 && y <= c.y + c.h + 2) return c.b;
+  }
+  // 再认编号圆点：卡得很近时它会挪开一点，所以用画的时候存下的真实位置
+  const bs = state.boxes || [];
+  for (let k = bs.length - 1; k >= 0; k--) {
+    const b = bs[k];
+    if (b._dx == null) continue;
+    const d = Math.hypot(x - b._dx, y - b._dy);
+    if (d <= (b._dr || 12) * 1.3) return b;
+  }
+  // 物体外框只负责“让人看清范围”，不当点击热区。
+  // 否则公交、树、地面这种大框会把整张图的点击全吃掉，点哪儿都在朗读旧词，点查就废了。
+  return null;
+}
+/* 双击编号 = 这个框指得不对，一键记下来。
+   不做"拖一个框出来"：那只是把这一张照片的字盖住，模型下一次照旧，
+   对记单词没有任何帮助，纯粹让人多干一份标注的活。
+   记录进「框指歪了」那本账，和点「答案」之后选的那一条合并，导出时一起给我。 */
+canvas.addEventListener("dblclick", function (e) {
+  if (state.busy || !state.img) return;
+  const p = canvasPoint(e);
+  const b = hitTest(p.x, p.y);
+  if (!b) return;
+  addReport(b.word);
+  const li = entriesEl.querySelector('.entry[data-word="' + CSS.escape(b.word) + '"]');
+  if (li) {
+    li.classList.add("hot");
+    setTimeout(function () { li.classList.remove("hot"); }, 1400);
+    try { li.scrollIntoView({ block: "nearest" }); } catch (err) {}
+  }
+  e.preventDefault();
+});
+canvas.addEventListener("mousemove", function (e) {
+  if (!state.boxes.length) return;
+  const p = canvasPoint(e);
+  const b = hitTest(p.x, p.y);
+  const w = b ? b.word : null;
+  canvas.style.cursor = b ? "pointer" : (state.tapMode ? "crosshair" : "default");
+  if (w !== state.hoverWord) {
+    state.hoverWord = w;
+    draw();
+    Array.prototype.forEach.call(entriesEl.children, function (el) {
+      el.classList.toggle("hot", el.dataset.word === w);
+    });
+  }
+});
+canvas.addEventListener("mouseleave", function () {
+  if (state.hoverWord) {
+    state.hoverWord = null;
+    draw();
+    Array.prototype.forEach.call(entriesEl.children, function (el) { el.classList.remove("hot"); });
+  }
+});
+function doCanvasClick(e){
+  if (state.busy || !state.img) return;
+  if (e.detail > 1) return;           // 双击的第一下已经处理过，别重复朗读
+  const p = canvasPoint(e);
+  const b = state.boxes.length ? hitTest(p.x, p.y) : null;
+  if (b) {
+    // 自测中还没核对过的词：点一下先揭开，不朗读（听了就等于看答案）
+    if (state.quiz && !state.revealed.has(b.word)) {
+      state.revealed.add(b.word);
+      renderEntries();
+      draw();
+      maybeUnlock();
+      const li0 = Array.prototype.filter.call(entriesEl.children, function (el) {
+        return el.dataset.word === b.word;
+      })[0];
+      if (li0 && li0.scrollIntoView) li0.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    speak(b.word);
+    state.flash = { word: b.word, t: Date.now() };
+    draw();
+    setTimeout(function () {
+      if (state.flash && state.flash.word === b.word) { state.flash = null; draw(); }
+    }, 2400);
+    const li = Array.prototype.filter.call(entriesEl.children, function (el) {
+      return el.dataset.word === b.word;
+    })[0];
+    if (li) {
+      li.classList.add("hot");
+      setTimeout(function () { li.classList.remove("hot"); }, 900);
+    }
+    return;
+  }
+  if (!state.tapMode) return;   // 开关关着：点空白处什么都不做，避免误触
+  queryAt(p);   // 开关打开：只查这一处是什么
+}
+
+/* 单击 vs 双击去打架：双击的第二下会把待执行的单击取消掉，
+   不然双击改框的第一下会先朗读/揭晓一次，等于白给答案。 */
+let _clickTimer = null;
+canvas.addEventListener("click", function (e) {
+  if (_clickTimer) { clearTimeout(_clickTimer); _clickTimer = null; return; }
+  _clickTimer = setTimeout(function () {
+    _clickTimer = null;
+    doCanvasClick(e);
+  }, 220);
+});
+
+/* 点图查词开关：关着的时候点图片不会触发识别，只有点在标签上才朗读 */
+function refreshTapHint(){
+  const hint = $("tapHint");
+  if (!hint) return;
+  if (state.quiz) {
+    hint.textContent = "自测中：图上只有编号，核对过的词才出声。";
+    return;
+  }
+  hint.textContent = state.tapMode
+    ? "开着：点画面里任意东西，单独识别它。认的是红圈里那一块（直径约画面短边 9%）。"
+    : "关着：点编号或词标签才朗读，框只用来示意范围。要单独查词就打开这个开关。";
+}
+
+function setTapMode(on){
+  state.tapMode = !!on;
+  const btn = $("tapToggle");
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  refreshTapHint();
+  canvas.style.cursor = on ? "crosshair" : "default";
+  try { localStorage.setItem("lens-lexicon.tap.v1", on ? "1" : "0"); } catch (e) {}
+}
+$("tapToggle").addEventListener("click", function () {
+  setTapMode(!state.tapMode);
+});
+try {
+  if (localStorage.getItem("lens-lexicon.tap.v1") === "1") setTapMode(true);
+  else refreshTapHint();
+} catch (e) {}
+
+btnExport.addEventListener("click", exportPNG);
+
+/* 错题本 + 框不准反馈：存在本机，跨照片累积 */
+state.wrong = loadList(WRONG_KEY);
+state.reports = loadList(REPT_KEY);
+refreshWrongCount();
+$("wrongBtn").addEventListener("click", function () {
+  const p = $("wrongPane");
+  p.hidden = !p.hidden;
+  if (!p.hidden) renderWrong();
+});
+$("wpClose").addEventListener("click", function () { $("wrongPane").hidden = true; });
+$("wpExport").addEventListener("click", exportWrong);
+$("wpList").addEventListener("click", function (e) {
+  const d = e.target.closest ? e.target.closest("[data-wdel]") : null;
+  if (d) {
+    state.wrong = (state.wrong || []).filter(function (x) { return x.word !== d.dataset.wdel; });
+    saveList(WRONG_KEY, state.wrong);
+    renderWrong();
+    return;
+  }
+  const s = e.target.closest ? e.target.closest("[data-say]") : null;
+  if (s) speak(s.dataset.say);
+});
+
+/* 调试：?frame=1 进改框模式看预览 */
+const frameArg = /frame=([^&]+)/.exec(location.search);
+
+/* 调试：?peek=1 自动点第一行的「答案」，?peek=2 再点「不会这个词」并打开错题本 */
+const peekMode = /peek=(\d)/.exec(location.search);
+if (peekMode) {
+  const mo = new MutationObserver(function () {
+    const b = entriesEl.querySelector("[data-peek]");
+    if (!b) return;
+    mo.disconnect();
+    setTimeout(function () {
+      b.click();
+      if (peekMode[1] !== "2") return;
+      setTimeout(function () {
+        const w = entriesEl.querySelector('[data-why="word"]');
+        if (w) w.click();
+        setTimeout(function () { $("wrongBtn").click(); }, 300);
+      }, 300);
+    }, 250);
+  });
+  mo.observe(entriesEl, { childList: true, subtree: true });
+}
+
+/* 手机底部动作条 */
+$("mShoot").addEventListener("click", function () { $("btnCamera").click(); });
+$("mAlbum").addEventListener("click", function () { $("btnPick").click(); });
+$("mExport").addEventListener("click", exportPNG);
+try {
+  new MutationObserver(function () {
+    $("mExport").disabled = btnExport.disabled;
+  }).observe(btnExport, { attributes: true, attributeFilter: ["disabled"] });
+} catch (e) {}
+$("btnReset").addEventListener("click", function () {
+  if (state.busy) return;
+  hideNotice();
+  hideOverlay();
+  state.img = null;
+  state.raw = [];
+  state.boxes = [];
+  state.entries = [];
+  state.hoverWord = null;
+  state.focusedWord = null;
+  state.openWord = null;
+  state.revealed.clear();
+  $("quizBar").hidden = true;
+  revokeUrl();
+  canvas.hidden = true;
+  dropzone.hidden = false;
+  frame.classList.add("is-empty");
+  btnExport.disabled = true;
+  entriesEl.innerHTML = "";
+  emptyLex.style.display = "block";
+  $("tapRow").hidden = true;
+  lexTotal.innerHTML = '0<small>entries</small>';
+  capLeft.textContent = "Specimen —　等待影像";
+  capRight.innerHTML = '0 个物体<i class="dot"></i>0 个词';
+  renderEntries();
+});
+ovClose.addEventListener("click", function () { hideOverlay(); });
+
+/* ---------- 14. 启动 ---------- */
+loadSaved();
+renderEntries();
+renderSteps();
+
+$("modeSeg").addEventListener("click", function (e) {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn || btn.disabled || state.busy) return;
+  const m = btn.getAttribute("data-mode");
+  if (m === state.mode) return;
+  setMode(m, false);
+});
+
+$("stepBar").addEventListener("click", function (e) {
+  const btn = e.target.closest(".step");
+  if (!btn || state.busy) return;
+  if (btn.classList.contains("locked")) {
+    const order = STEP_ORDER.indexOf(btn.getAttribute("data-scene"));
+    const prev = STEP_NAMES[STEP_ORDER[order - 1]];
+    showNotice("<b>这一档还没打开。</b>先把「" + prev + "」那一档的词全部核对完，它才会亮起来。<br>练的顺序是：东西 → 动作 → 形容 → 说一句，跳步就没有意义了。");
+    return;
+  }
+  const s = btn.getAttribute("data-scene");
+  if (s === state.scene) return;
+  setScene(s, false);
+});
+
+$("btnSettings").addEventListener("click", function () {
+  const p = $("settingsPanel");
+  const open = p.hidden;
+  p.hidden = !open;
+  this.setAttribute("aria-expanded", open ? "true" : "false");
+});
+
+$("cloudState").addEventListener("click", async function () {
+  if (state.busy) return;
+  this.textContent = "检查中…";
+  this.className = "pill";
+  const ok = await pingCloud();
+  updateCloudUI();
+  if (ok) {
+    hideNotice();
+    setMode("cloud", false);
+    showNotice("<b>云端已连接。</b>现在是完整版，重新传一张照片试试。");
+  } else {
+    showNotice("<b>还是没连上。</b>先双击目录里的「启动.bat」，等黑窗口里出现地址再回来点一次。");
+  }
+});
+
+(async function boot(){
+  let saved = "cloud";
+  try {
+    // 老版本会把“连不上云端时的自动降级”也存下来，这里做一次迁移：没版本标记就重置成云端
+    const v = localStorage.getItem("lens-lexicon.mode.ver");
+    saved = (v === "2") ? (localStorage.getItem(MODE_KEY) || "cloud") : "cloud";
+    localStorage.setItem("lens-lexicon.mode.ver", "2");
+  } catch (err) {}
+  const ok = await pingCloud();
+  updateCloudUI();
+  if (!ok) {
+    showNotice("<b>云端没连上，这一版只能识别 80 类常见物品。</b>" +
+      "要用完整的云端命名，双击这个目录里的「启动.bat」，等浏览器自动打开 http://127.0.0.1:8787/ 再上传照片。" +
+      "<br>服务其实开着的话，点上面那个「云端未连接 · 点这里重试」就行。");
+  }
+  setMode(ok ? saved : "local", true, !ok);
+  // 上次停在「动作 / 形容」，这次回来接着用（云端没连上就退回「东西」）
+  try {
+    const sc = localStorage.getItem(SCENE_KEY);
+    if (!window.__fixedScene && sc && (CLOUD_PROMPTS[sc] || sc === "sentence")) {
+      state.unlocked = Math.max(state.unlocked, STEP_ORDER.indexOf(sc) + 1);
+      if (sc === "objects" || ok || state.cloudOk !== false) setScene(sc, true, true);
+    }
+  } catch (err) {}
+  capLeft.innerHTML = state.mode === "cloud"
+    ? "Specimen —　等待影像　·　云端命名"
+    : "Specimen —　等待影像　·　本机检测";
+  // ?quiz=1：强制打开自测（自己测试用，避免被上次存的开关状态干扰）
+  if (new URLSearchParams(location.search).get("quiz") === "1") {
+    state.quiz = true;
+    const qb = $("quizMode");
+    if (qb) qb.checked = true;
+  }
+})();
+
+document.fonts.ready.then(function () { if (state.img) draw(); });
+</script>
+</body>
+</html>
