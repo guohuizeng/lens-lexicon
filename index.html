@@ -724,6 +724,7 @@ body.is-sentence #quizBar{display:none!important}
         <span class="qb-btns">
           <button class="qb-btn" id="quizFrames" aria-pressed="false">全部框</button>
           <button class="qb-btn" id="soloDots" aria-pressed="true">只看当前</button>
+          <button class="qb-btn" id="allLabels" aria-pressed="false">全部词</button>
           <button class="qb-btn" id="quizToggleAll">全部揭开</button>
         </span>
       </div>
@@ -992,6 +993,7 @@ const state = {
   quiz: true,
   showAllFrames: false,
   soloDots: true,          // 答题时只留当前这一条的编号，别的先让开
+  showAllLabels: false,    // 默认只把词贴在你正在答的那一行；十来个词一起压上去谁指谁看不清
   revealed: new Set(),
   threshold: 0.45,
   dedupe: true,
@@ -2654,39 +2656,55 @@ const FONT_ZH = '"Noto Serif SC", "Songti SC", serif';
 
 /* 把词标签贴在圆点旁边：四个基本方向各试一遍，每个方向再上下挪几次，
    躲开已经占位的圆点和标签；实在躲不开才退回原位。 */
-function placeChipBeside(ax, ay, w, h, dotR, occ, cw, ch){
-  const off = dotR * 2.05, step = Math.max(6, h * 0.62);
-  const base = [
-    { x: ax + off, y: ay - h / 2 },
-    { x: ax - off - w, y: ay - h / 2 },
-    { x: ax - w / 2, y: ay - off - h },
-    { x: ax - w / 2, y: ay + off }
+function placeChipBeside(ax, ay, w, h, dotR, occ, cw, ch, away){
+  // 标签只在编号周围的八个方位里挑一个，而且必须紧贴着它。
+  // 原来允许纵向挪十三步去躲重叠，结果标签能溜到别的物体底下（09 的 sweet potato
+  // 跑到下面那堆玉米上就是），词和东西对不上；现在宁可两个标签挤一点，
+  // 也不许它离开自己的编号——离得近，词指的是谁就不需要解释。
+  const gap = Math.max(2.5, dotR * 0.34);
+  const dirs = [
+    { x: 1, y: -1 }, { x: -1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 },
+    { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }
   ];
-  const hitAny = function (r) {
-    return occ.some(function (p) {
-      return !(r.x + r.w < p.x || p.x + p.w < r.x || r.y + r.h < p.y || p.y + p.h < r.y);
+  let best = null, bestScore = Infinity;
+  dirs.forEach(function (d, idx) {
+    // 正上 / 正下不居中：从编号左沿起头往右排。sweet potato 这种长词居中放，
+    // 标签会整整横跨到左边去，看着像在标左边那堆东西。
+    const x = d.x > 0 ? ax + dotR + gap
+      : (d.x < 0 ? ax - dotR - gap - w : ax - dotR);
+    const y = d.y > 0 ? ay + dotR + gap
+      : (d.y < 0 ? ay - dotR - gap - h : ay - h / 2);
+    const r = {
+      x: Math.max(2, Math.min(x, cw - w - 2)),
+      y: Math.max(2, Math.min(y, ch - h - 2)),
+      w: w, h: h
+    };
+    // 压住别的编号或标签要付代价，按压住的面积算——不是"一碰就不许"，
+    // 否则八个方位全堵死的时候又只能往外飞
+    let over = 0;
+    occ.forEach(function (p) {
+      const ox = Math.min(r.x + w, p.x + p.w) - Math.max(r.x, p.x);
+      const oy = Math.min(r.y + h, p.y + p.h) - Math.max(r.y, p.y);
+      if (ox > 0 && oy > 0) over += ox * oy;
     });
-  };
-  // 所有空位都试一遍，挑离圆点最近的那个。原来"撞上就往下挪"会一路挪到图外，
-  // 词跟东西对不上，才显得乱。
-  let best = null, bestD = Infinity;
-  for (let s = 0; s < base.length; s++) {
-    for (let k = 0; k < 13; k++) {
-      const dir = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2);
-      const r = {
-        x: Math.max(2, Math.min(base[s].x, cw - w - 2)),
-        y: Math.max(2, Math.min(base[s].y + dir * step, ch - h - 2)),
-        w: w, h: h
-      };
-      if (hitAny(r)) continue;
-      const d = Math.hypot(r.x + w / 2 - ax, r.y + h / 2 - ay);
-      if (d < bestD) { bestD = d; best = r; }
+    // 最近的邻居在哪边，标签就往反方向站：上下堆着的东西（托盘 / 盘里的红薯）
+    // 一个往上、一个往下，界线自己就出来了
+    let bonus = 0;
+    if (away) {
+      const cx = r.x + w / 2 - ax, cy = r.y + h / 2 - ay;
+      const l = Math.hypot(cx, cy) || 1;
+      bonus = -((cx / l) * away.x + (cy / l) * away.y);
     }
-  }
-  if (best) return best;
-  // 实在没空位：贴回圆点右侧，宁可压一点，也别飞到别处去
-  return {
-    x: Math.max(2, Math.min(ax + off, cw - w - 2)),
+    // 三项按比例打分：贴得紧 > 躲开别人 > 方位习惯。
+    // 归一化到标签面积，免得长词（sweet potato）因为面积大就被判定"更亏"而挪走。
+    // 最后一项专门治"被画面边界推回来"：挤到边界会让标签离编号老远。
+    const dist = Math.hypot(r.x + w / 2 - ax, r.y + h / 2 - ay);
+    const s = (over / Math.max(1, w * h)) * 1.2 + bonus * 0.9 + idx * 0.05 +
+      (dist / Math.max(1, dotR + gap + w + h)) * 0.55;
+    if (s < bestScore) { bestScore = s; best = r; }
+  });
+  return best || {
+    x: Math.max(2, Math.min(ax + dotR + gap, cw - w - 2)),
     y: Math.max(2, Math.min(ay - h / 2, ch - h - 2)),
     w: w, h: h
   };
@@ -2865,6 +2883,26 @@ function draw(){
     // 两个物体挨得很近时，编号会叠成一团。圆点沿连线推开一点，再用细线接回物体本身。
     const placedDots = [];
     const minD = dotR * 2.62;
+    // 两样东西挨得太近（8 号托盘和 9 号红薯那种上下堆着的），光看两个圆点
+    // 根本分不出谁是谁。凡是"附近还有别人"的编号，就把它的框淡淡地画出来，
+    // 让界线自己说话；画面别处依旧一个框都不画，不搅局。
+    const nearSet = new Set();
+    (function () {
+      const pts = state.boxes.filter(function (b) { return b && b.box; }).map(function (b) {
+        return {
+          b: b,
+          x: (b.anchor ? b.anchor.x : (b.box.xmin + b.box.xmax) / 2) / 100 * cw,
+          y: (b.anchor ? b.anchor.y : (b.box.ymin + b.box.ymax) / 2) / 100 * ch
+        };
+      });
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          if (Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) < dotR * 3.2) {
+            nearSet.add(pts[i].b); nearSet.add(pts[j].b);
+          }
+        }
+      }
+    })();
     const avoidDot = function (x0, y0, k) {
       let x = x0, y = y0;
       for (let round = 0; round < 8; round++) {
@@ -2891,8 +2929,10 @@ function draw(){
     state.boxes.forEach(function (b, i) {
       // 只留当前：答题时鼠标停在哪一条（或光标在哪一格），画面上就只留那一个编号，
       // 别的一概让开。小东西本来就被编号盖着看不见，十来个编号一起压上去更没法看。
+      // 例外是紧挨着它的那一个：比如 8 号托盘和 9 号红薯，留着一个反而分不清，
+      // 两个一起亮出来才好对比。
       const hotW = state.focusedWord || state.hoverWord;
-      if (state.soloDots && quizDots && hotW && b.word !== hotW && !state.showAllFrames) {
+      if (state.soloDots && quizDots && hotW && b.word !== hotW && !state.showAllFrames && !nearSet.has(b)) {
         b._dx = null; b._dy = null;
         return;
       }
@@ -2903,10 +2943,13 @@ function draw(){
       // 把圆点真正的像素位置存下来：双击改框要靠它认"你点的是哪一个"
       b._dx = ax; b._dy = ay; b._dr = dotR;
       const isHot = (state.hoverWord || state.focusedWord) && b.word === (state.focusedWord || state.hoverWord);
-      // 自测时默认一个框都不画（11 个框一起出来太乱）；只在你悬停某个编号/词条、
-      // 或者光标正停在右边那一条的输入框里时，把那一块的框亮出来
-      const frameOn = quizDots && (state.showAllFrames || ((state.hoverWord || state.focusedWord) && b.word === (state.focusedWord || state.hoverWord)));
+      // 自测时默认不画框（11 个框一起出来太乱）。只有三种情况把框亮出来：
+      // 悬停/光标停在那一行、开了「全部框」、或者它跟别的东西挤在一起（nearSet）。
+      // 最后一种画得很淡——它不是主角，只负责把界线摆明白。
+      const near = nearSet.has(b);
+      const frameOn = quizDots && (state.showAllFrames || !!isHot || near);
       if (frameOn) {
+        const faint = near && !isHot && !state.showAllFrames;
         const bx0 = b.box.xmin / 100 * cw, by0 = b.box.ymin / 100 * ch;
         const bw0 = Math.max(4, b.box.xmax / 100 * cw - bx0);
         const bh0 = Math.max(4, b.box.ymax / 100 * ch - by0);
@@ -2915,18 +2958,24 @@ function draw(){
         const bigObj = b.box && ((b.box.xmax - b.box.xmin) * (b.box.ymax - b.box.ymin) > 3500);
         {
           ctx.save();
-        // 框内几乎不提亮，避免糊住物体本身
-        ctx.fillStyle = isHot ? "rgba(168,51,31,.07)" : "rgba(245,242,233,.05)";
-        ctx.fillRect(bx0, by0, bw0, bh0);
+        // 框内几乎不提亮，避免糊住物体本身（淡框连这点都不给，保持安静）
+        if (!faint) {
+          ctx.fillStyle = isHot ? "rgba(168,51,31,.07)" : "rgba(245,242,233,.05)";
+          ctx.fillRect(bx0, by0, bw0, bh0);
+        }
         // 整框：先压一道米白描边、再叠细红线。这样不锈钢台面和深色裤子上都看得见
-        ctx.setLineDash([7, 6]);
-        ctx.strokeStyle = isHot ? "rgba(245,242,233,.74)" : "rgba(245,242,233,.36)";
-        ctx.lineWidth = bigObj ? 2.0 : 3.2;
+        ctx.setLineDash([faint ? 4 : 7, faint ? 5 : 6]);
+        ctx.strokeStyle = faint ? "rgba(245,242,233,.62)"
+          : (isHot ? "rgba(245,242,233,.74)" : "rgba(245,242,233,.36)");
+        ctx.lineWidth = bigObj ? 2.0 : (faint ? 3.0 : 3.2);
         ctx.strokeRect(bx0, by0, bw0, bh0);
-        ctx.strokeStyle = isHot ? "rgba(168,51,31,.95)" : "rgba(168,51,31,.5)";
-        ctx.lineWidth = bigObj ? 1.4 : 2.0;
+        ctx.strokeStyle = faint ? "rgba(168,51,31,.78)"
+          : (isHot ? "rgba(168,51,31,.95)" : "rgba(168,51,31,.5)");
+        ctx.lineWidth = bigObj ? 1.4 : (faint ? 1.7 : 2.0);
         ctx.strokeRect(bx0, by0, bw0, bh0);
-        // 四角括弧：同样双色，加长加粗，扫一眼就知道范围
+        // 四角括弧：同样双色，加长加粗，扫一眼就知道范围。
+        // 淡框不画括弧——它只是帮你分界线，不该抢戏。
+        if (!faint) {
         ctx.setLineDash([]);
         ctx.lineCap = "square";
         ctx.lineJoin = "miter";
@@ -2943,6 +2992,7 @@ function draw(){
         ctx.strokeStyle = isHot ? "#A8331F" : "rgba(168,51,31,.72)";
         ctx.lineWidth = 3.4;
         ctx.stroke();
+        }
           ctx.restore();
         }
         // 框大得离谱的时候（tree 罩住整栋楼那种），框只能说明"模型划了多大一块"，
@@ -2984,41 +3034,84 @@ function draw(){
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       state.chips.push({ b: b, x: ax - dotR * 1.7, y: ay - dotR * 1.7, w: dotR * 3.4, h: dotR * 3.4 });
-      dotRects.push({ x: ax - dotR * 1.7, y: ay - dotR * 1.7, w: dotR * 3.4, h: dotR * 3.4, ax: ax, ay: ay });
+      // 占位用的小一圈：标签可以贴得很近，只要不盖住那个数字就行
+      dotRects.push({ x: ax - dotR * 1.35, y: ay - dotR * 1.35, w: dotR * 2.7, h: dotR * 2.7, ax: ax, ay: ay });
 
-      // 自测核对过的词：把词条贴在圆点旁边，一直留着；手机上刚点过的临时浮现
-      const keep = quizDots && state.revealed.has(b.word);
+      // 自测核对过的词：把词条贴在圆点旁边
+      // 但只贴你正在答的那一条——词本来就在右边排着，十来个一起压在照片上，
+      // 谁指谁反而看不出来。想一次看全部，点工具条上的「全部词」。
+      const keep = quizDots && state.revealed.has(b.word) && (state.showAllLabels || isHot);
       const flashOn = state.flash && state.flash.word === b.word && Date.now() - state.flash.t < 2400;
       if (keep || flashOn) {
-        const fs2 = Math.round(dotR * 1.25);
+        // 只贴一条时字号给足（一屏就一个词，看清最重要）；
+        // 打开「全部词」缩小一圈——十个大标签压在 430px 宽的图上互相顶。
+        const fs2 = Math.round(dotR * (state.showAllLabels ? 0.98 : 1.3));
         ctx.font = "600 " + fs2 + "px " + FONT_WORD;
         labelJobs.push({ b: b, ax: ax, ay: ay, fs2: fs2, tw: ctx.measureText(b.word).width, pad: fs2 * 0.55 });
       }
     });
-    // 标签单独排一遍：相邻两个物体离得近时，后画的标签自动绕开前一个，不再互相压住
+    // 标签单独排一遍：八个方位里挑一个，压住别人最少的那个。
     const occ = dotRects.slice();
+    // 先算每个标签"最该往哪儿站"：离它最近的那个编号在哪个方向，就朝反方向放。
+    // 上下堆着的东西（托盘 / 盘里的红薯）因此一个往上、一个往下，各自贴着自己那个点。
+    const anchorPts = state.boxes.map(function (o) {
+      return {
+        b: o,
+        x: (o.anchor ? o.anchor.x : (o.box.xmin + o.box.xmax) / 2) / 100 * cw,
+        y: (o.anchor ? o.anchor.y : (o.box.ymin + o.box.ymax) / 2) / 100 * ch
+      };
+    });
     labelJobs.forEach(function (j) {
       const w = j.tw + j.pad * 2, h = j.fs2 * 2.1;
-      const r = placeChipBeside(j.ax, j.ay, w, h, dotR, occ, cw, ch);
+      let away = null, nd = Infinity;
+      anchorPts.forEach(function (o) {
+        if (o.b === j.b) return;
+        const d = Math.hypot(o.x - j.ax, o.y - j.ay);
+        if (d < nd) { nd = d; away = { x: j.ax - o.x, y: j.ay - o.y }; }
+      });
+      if (away && nd < dotR * 10) {
+        const l = Math.hypot(away.x, away.y) || 1;
+        away = { x: away.x / l, y: away.y / l };
+      } else { away = null; }
+      const r = placeChipBeside(j.ax, j.ay, w, h, dotR, occ, cw, ch, away);
       occ.push(r);
-      // 标签躲远了就牵一根线过去：不然看不出这个词指的是哪一块
+      if (/[?&]lbl=1/.test(location.search)) {
+        window.__lbl = window.__lbl || [];
+        window.__lbl.push(j.b.word + "=" + Math.round(Math.hypot(r.x + w / 2 - j.ax, r.y + h / 2 - j.ay)) +
+          "/w" + Math.round(w) + "/h" + Math.round(h));
+      }
+      // 标签紧贴着编号时什么都不画——两条边挨着，谁是它的不用解释。
+      // 只有被画面边界挤开、或者实在没地方站才牵线，而且箭头落在编号上，
+      // 一眼读出"这个词标的是这个点"。
       const ccx = r.x + w / 2, ccy = r.y + h / 2;
       const lvx = j.ax - ccx, lvy = j.ay - ccy;
-      const llen = Math.hypot(lvx, lvy);
-      if (llen > dotR * 1.5) {
-        const sx = lvx ? (w / 2) / Math.abs(lvx) : Infinity;
-        const sy = lvy ? (h / 2) / Math.abs(lvy) : Infinity;
-        const sc = Math.min(sx, sy);
-        const ex = ccx + lvx * sc, ey = ccy + lvy * sc;
-        const ux = lvx / llen, uy = lvy / llen;
+      const llen = Math.hypot(lvx, lvy) || 1;
+      const sx = lvx ? (w / 2) / Math.abs(lvx) : Infinity;
+      const sy = lvy ? (h / 2) / Math.abs(lvy) : Infinity;
+      const sc = Math.min(sx, sy);
+      const ex = ccx + lvx * sc, ey = ccy + lvy * sc;               // 线从标签边上出发
+      const ux = lvx / llen, uy = lvy / llen;
+      const tipX = j.ax - ux * (dotR + 2.5), tipY = j.ay - uy * (dotR + 2.5);  // 箭头尖顶到编号外沿
+      const head = Math.max(5, Math.min(9, dotR * 0.46));
+      const backX = tipX - ux * head, backY = tipY - uy * head;
+      if (Math.hypot(tipX - ex, tipY - ey) > Math.max(6, dotR * 0.55)) {
         ctx.save();
-        ctx.strokeStyle = "rgba(25,26,22,.62)";
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = "rgba(25,26,22,.72)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.moveTo(ex, ey);
-        ctx.lineTo(j.ax - ux * (dotR + 1.5), j.ay - uy * (dotR + 1.5));
+        ctx.lineTo(backX, backY);
         ctx.stroke();
+        ctx.setLineDash([]);
+        const px = -uy, py = ux;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(backX + px * head * 0.58, backY + py * head * 0.58);
+        ctx.lineTo(backX - px * head * 0.58, backY - py * head * 0.58);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(20,20,17,.7)";
+        ctx.fill();
         ctx.restore();
       }
       ctx.globalAlpha = 0.97;
@@ -3037,6 +3130,7 @@ function draw(){
       // 词标签本身也要能点：不然揭开的词只能点那个小圆点，容易点空
       state.chips.push({ b: j.b, x: r.x, y: r.y, w: w, h: h });
     });
+    if (window.__lbl) document.title = "LBL " + window.__lbl.join(" ");
     // 大框的小箭头压在最后画：这一笔是"就是这儿"，不能被任何标签压住
     bigArrows.forEach(function (a) {
       const L = a.L, ex = a.x, ey = a.y;
@@ -3661,12 +3755,31 @@ function updateQuizBtn(){
   const btn = $("quizToggleAll");
   if (btn) btn.textContent = quizAllShown() ? "重新遮住" : "全部揭开";
 }
+/* 「全部词」：默认只在图上贴你正在答的那一个词。开关打开才一次全贴。 */
+function setAllLabels(on){
+  state.showAllLabels = !!on;
+  const b = $("allLabels");
+  if (b) {
+    b.classList.toggle("on", state.showAllLabels);
+    b.setAttribute("aria-pressed", state.showAllLabels ? "true" : "false");
+  }
+  try { localStorage.setItem("lens-lexicon.labels.v1", state.showAllLabels ? "1" : "0"); } catch (e) {}
+}
+$("allLabels").addEventListener("click", function () {
+  setAllLabels(!state.showAllLabels);
+  draw();
+});
+try {
+  if (localStorage.getItem("lens-lexicon.labels.v1") === "1") setAllLabels(true);
+} catch (e) {}
+if (/[?&]labels=1/.test(location.search)) setAllLabels(true);
 $("quizToggleAll").addEventListener("click", function () {
   if (quizAllShown()) {
     state.revealed.clear();
     state.openWord = null;
   } else {
     state.entries.forEach(function (e) { state.revealed.add(e.word); });
+    setAllLabels(true);      // 都揭开了，就把词也全贴出来，不然图上还是一片编号
   }
   // 全揭开是"一次看全部"的动作，别让「只看当前」把其余编号继续藏着
   state.hoverWord = null;
