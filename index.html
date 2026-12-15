@@ -387,6 +387,20 @@ body.is-sentence #quizBar{display:none!important}
 .notice.on{display:block}
 .notice b{color:var(--accent);font-weight:500}
 
+/* 轻提示：浮在上面，不占版面。照片区里不能再挤进一行字了——
+   一挤，整张图就被往下推，看着像排版塌了。 */
+.toast{
+  position:fixed;left:50%;bottom:112px;z-index:60;
+  max-width:min(560px,84vw);padding:11px 16px;
+  background:#191A16;color:#F5F2E9;border-left:3px solid var(--accent);
+  font-size:12.5px;line-height:1.72;
+  box-shadow:0 16px 34px -18px rgba(0,0,0,.7);
+  opacity:0;transform:translate(-50%,10px);pointer-events:none;
+  transition:opacity .26s ease,transform .26s ease
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast b{color:#E8B4A8;font-weight:500}
+
 /* ===== 响应式 ===== */
 @media (max-width:1080px){
   .layout{display:block;width:auto;max-width:none;height:auto;background:none;border:0;box-shadow:none;overflow:visible}
@@ -564,8 +578,8 @@ body.is-sentence #quizBar{display:none!important}
   grid-column:1 / -1;margin-left:0}
 .qask span{flex:none;font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.06em;
   color:var(--ink-2);white-space:nowrap}
-.qask button{background:none;border:1px solid var(--rule-strong);cursor:pointer;padding:3px 8px;
-  font-family:"Noto Serif SC",serif;font-size:11.5px;color:var(--ink-2);white-space:nowrap}
+.qask button{background:none;border:1px solid var(--rule-strong);cursor:pointer;padding:2px 7px;
+  font-family:"Noto Serif SC",serif;font-size:11px;color:var(--ink-2);white-space:nowrap}
 .qask button:hover{border-color:var(--accent);color:var(--accent)}
 .qask button.done{border-color:#3A6B3A;color:#3A6B3A}
 *[hidden]{display:none!important}
@@ -676,7 +690,6 @@ body.is-sentence #quizBar{display:none!important}
     <div class="lex-head">
       <div class="lex-title">Lexicon<span>词条</span></div>
       <div class="lex-head-r">
-        <button class="wrong-btn" id="wrongBtn" hidden>错题 <b id="wrongN">0</b></button>
         <div class="lex-total" id="lexTotal">0<small>entries</small></div>
       </div>
     </div>
@@ -710,6 +723,7 @@ body.is-sentence #quizBar{display:none!important}
         <span class="qb-txt">先自己说</span>
         <span class="qb-btns">
           <button class="qb-btn" id="quizFrames" aria-pressed="false">全部框</button>
+          <button class="qb-btn" id="soloDots" aria-pressed="true">只看当前</button>
           <button class="qb-btn" id="quizToggleAll">全部揭开</button>
         </span>
       </div>
@@ -720,6 +734,7 @@ body.is-sentence #quizBar{display:none!important}
     <div class="lex-filter" id="filters">
       <button class="filter-btn on" data-filter="all">全部</button>
       <button class="filter-btn" data-filter="saved">已收藏 <span id="savedNum">0</span></button>
+      <button class="filter-btn" data-filter="wrong">错题 <span id="wrongN">0</span></button>
     </div>
 
     <div class="sent-pane" id="sentPane" hidden>
@@ -976,6 +991,7 @@ const state = {
   showZh: false,
   quiz: true,
   showAllFrames: false,
+  soloDots: true,          // 答题时只留当前这一条的编号，别的先让开
   revealed: new Set(),
   threshold: 0.45,
   dedupe: true,
@@ -1019,6 +1035,21 @@ function showNotice(html){
 function hideNotice(){
   notice.classList.remove("on");
   notice.innerHTML = "";
+}
+/* 轻提示：浮一层就走，不挤版面。练完一档这种"顺带说一句"的事都走这里。 */
+let _toastEl = null, _toastT = 0;
+let _toastMs = 4600;
+try { const m = /toastms=(\d+)/.exec(location.search); if (m) _toastMs = parseInt(m[1], 10) || 4600; } catch (e) {}
+function toast(html, ms){
+  if (!_toastEl) {
+    _toastEl = document.createElement("div");
+    _toastEl.className = "toast";
+    document.body.appendChild(_toastEl);
+  }
+  _toastEl.innerHTML = html;
+  requestAnimationFrame(function () { _toastEl.classList.add("on"); });
+  clearTimeout(_toastT);
+  _toastT = setTimeout(function () { _toastEl.classList.remove("on"); }, ms || _toastMs);
 }
 function setOverlay(title, sub, frac, indeterminate){
   overlay.hidden = false;
@@ -1951,7 +1982,7 @@ function maybeUnlock(){
   const nextIdx = idx + 1;
   if (state.unlocked <= nextIdx) {
     state.unlocked = nextIdx + 1;
-    showNotice("<b>「" + STEP_NAMES[state.scene] + "」这一步练完了。</b>「" +
+    toast("<b>「" + STEP_NAMES[state.scene] + "」这一步练完了。</b>「" +
       STEP_NAMES[STEP_ORDER[nextIdx]] + "」已经打开——点步骤条上的 0" + (nextIdx + 1) +
       " 接着练，同一张图，不用重拍。");
   }
@@ -2858,6 +2889,13 @@ function draw(){
       return { x: x, y: y };
     };
     state.boxes.forEach(function (b, i) {
+      // 只留当前：答题时鼠标停在哪一条（或光标在哪一格），画面上就只留那一个编号，
+      // 别的一概让开。小东西本来就被编号盖着看不见，十来个编号一起压上去更没法看。
+      const hotW = state.focusedWord || state.hoverWord;
+      if (state.soloDots && quizDots && hotW && b.word !== hotW && !state.showAllFrames) {
+        b._dx = null; b._dy = null;
+        return;
+      }
       const ax0 = (b.anchor ? b.anchor.x : (b.box.xmin + b.box.xmax) / 2) / 100 * cw;
       const ay0 = (b.anchor ? b.anchor.y : (b.box.ymin + b.box.ymax) / 2) / 100 * ch;
       const dp = avoidDot(ax0, ay0, i);
@@ -3210,6 +3248,27 @@ function esc(s){
 }
 
 function renderEntries(){
+  // 「是哪种？」那一块是用户还没做完的选择：整表重画（比如点词头看英英释义）不能把它弄丢
+  const heldAsk = [];
+  Array.prototype.forEach.call(entriesEl.querySelectorAll(".qask"), function (el) {
+    const li = el.closest(".entry");
+    if (li) { heldAsk.push({ word: li.dataset.word, el: el }); el.remove(); }
+  });
+
+  // 错题是一个视图，不是浮在头上的按钮：点「错题」就只看错题，词条列表让开
+  const wpEl = $("wrongPane");
+  if (state.filter === "wrong") {
+    entriesEl.innerHTML = "";
+    emptyLex.style.display = "none";
+    const qb0 = $("quizBar");
+    if (qb0) qb0.hidden = true;              // 看错题时，「先自己说」那一套让开
+    if (wpEl) { wpEl.hidden = false; renderWrong(); }
+    lexTotal.innerHTML = (state.wrong || []).length + "<small>entries</small>";
+    savedNum.textContent = String(state.saved.size);
+    return;
+  }
+  if (wpEl) wpEl.hidden = true;
+
   const list = state.entries.filter(function (e) {
     return state.filter === "all" || state.saved.has(e.word);
   });
@@ -3272,6 +3331,14 @@ function renderEntries(){
       '</div>' +
     '</li>';
   }).join("");
+
+  // 把刚才摘下来的「是哪种？」放回去，位置还在原来那一行下面
+  heldAsk.forEach(function (h) {
+    if (!h || !h.el) return;
+    let li = null;
+    try { li = entriesEl.querySelector('.entry[data-word="' + CSS.escape(h.word) + '"]'); } catch (e) { li = null; }
+    if (li && !li.querySelector(".qask")) li.appendChild(h.el);
+  });
 }
 
 /* ===== 英英词典：点单词，看英文怎么解释它 ===== */
@@ -3601,6 +3668,10 @@ $("quizToggleAll").addEventListener("click", function () {
   } else {
     state.entries.forEach(function (e) { state.revealed.add(e.word); });
   }
+  // 全揭开是"一次看全部"的动作，别让「只看当前」把其余编号继续藏着
+  state.hoverWord = null;
+  state.focusedWord = null;
+  state.pin = null;
   renderEntries();
   draw();
   maybeUnlock();
@@ -3711,11 +3782,10 @@ function entryOf(word){
   return (state.entries || []).filter(function (e) { return e.word === word; })[0] || null;
 }
 function refreshWrongCount(){
-  const btn = $("wrongBtn"), n = $("wrongN"), wp = $("wpCount");
+  const n = $("wrongN"), wp = $("wpCount");
   const c = (state.wrong || []).length;
   if (n) n.textContent = String(c);
   if (wp) wp.textContent = String(c);
-  if (btn) btn.hidden = c === 0;
 }
 function askReason(word){
   const li = entriesEl.querySelector('.entry[data-word="' + CSS.escape(word) + '"]');
@@ -3724,10 +3794,13 @@ function askReason(word){
   if (old) old.remove();
   const box = document.createElement("div");
   box.className = "qask";
+  // 三种「不会」要分开：词没记过、框指错了、模型压根把东西认错了。
+  // 最后一种最要紧——它说明识别有问题，得回传，不是学生的问题。
   box.innerHTML = '<span>是哪种？</span>' +
     '<button data-why="word" data-w="' + esc(word) + '">不会这个词</button>' +
+    '<button data-why="label" data-w="' + esc(word) + '">词认错了</button>' +
     '<button data-why="box" data-w="' + esc(word) + '">框指歪了</button>' +
-    '<button data-why="skip">跳过</button>';
+    '<button data-why="skip">先跳过</button>';
   li.appendChild(box);
 }
 function addWrong(word){
@@ -3741,15 +3814,16 @@ function addWrong(word){
   const feed = $("quizFeed");
   if (feed) {
     feed.className = "qb-feed ok";
-    feed.textContent = "「" + word + "」进了错题本，共 " + list.length + " 个。右上「错题」能翻。";
+    feed.textContent = "「" + word + "」进了错题本，共 " + list.length + " 个。筛选栏的「错题」能翻。";
   }
 }
-function addReport(word){
+function addReport(word, kind){
   const e = entryOf(word) || {};
   const b = (state.boxes || []).filter(function (x) { return x.word === word; })[0] || {};
   const list = state.reports || (state.reports = loadList(REPT_KEY));
   list.unshift({
     word: word, zh: e.zh || "", at: Date.now(),
+    kind: kind || "box",     // box＝框指歪了；label＝模型把东西认错了
     box: b.box ? [b.box.xmin, b.box.ymin, b.box.xmax, b.box.ymax] : null,
     anchor: b.anchor || null
   });
@@ -3757,7 +3831,9 @@ function addReport(word){
   const feed = $("quizFeed");
   if (feed) {
     feed.className = "qb-feed";
-    feed.textContent = "记下了：「" + word + "」这一框指得不准。这类记录会跟着导出的 txt 一起给我。";
+    feed.textContent = kind === "label"
+      ? "记下了：「" + word + "」这个词认错了。这类记录会跟着导出的 txt 一起回传，用来改模型。"
+      : "记下了：「" + word + "」这一框指得不准。这类记录会跟着导出的 txt 一起给我。";
   }
 }
 function renderWrong(){
@@ -3770,7 +3846,7 @@ function renderWrong(){
       (x.ipa ? '<span class="wp-i">' + esc(x.ipa) + '</span>' : '') +
       '<span class="wp-z">' + esc(x.zh || "") + '</span>' +
       '<button class="wp-del" data-wdel="' + esc(x.word) + '" title="从错题本删掉">×</button></div>';
-  }).join("") : '<p class="wp-tip">还没有。点「答案」之后选「就是不会」，那个词就进来了。</p>';
+  }).join("") : '<p class="wp-tip">还没有。点「答案」之后选「不会这个词」，那个词就进来了。</p>';
   refreshWrongCount();
 }
 function exportWrong(){
@@ -3781,9 +3857,10 @@ function exportWrong(){
     lines.push((i + 1) + ". " + x.word + (x.ipa ? "  " + x.ipa : "") + "  " + (x.zh || ""));
     if (x.eg) lines.push("   " + x.eg);
   });
-  lines.push("", "【框指得不准 " + r.length + "】");
+  lines.push("", "【标注反馈 " + r.length + "】");
   r.forEach(function (x, i) {
     lines.push((i + 1) + ". " + x.word + "  " + (x.zh || "") +
+      "  [" + (x.kind === "label" ? "词认错了" : "框指歪了") + "]" +
       "  框 " + (x.box ? x.box.map(Math.round).join(",") : "无"));
   });
   const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
@@ -3844,6 +3921,25 @@ $("quizFrames").addEventListener("click", function () {
   draw();
 });
 bindSentencePane();
+/* 「只看当前」：答题时只留当前这一条的编号。默认开——图上十几个编号挤在一起，
+   小东西被盖住就完全看不出标的是哪儿。想一次看全部，关掉它即可。 */
+$("soloDots").addEventListener("click", function () {
+  state.soloDots = !state.soloDots;
+  this.classList.toggle("on", state.soloDots);
+  this.setAttribute("aria-pressed", state.soloDots ? "true" : "false");
+  try { localStorage.setItem("lens-lexicon.solo.v1", state.soloDots ? "1" : "0"); } catch (e) {}
+  draw();
+});
+try {
+  if (localStorage.getItem("lens-lexicon.solo.v1") === "0") {
+    state.soloDots = false;
+    const sb = $("soloDots");
+    if (sb) { sb.classList.remove("on"); sb.setAttribute("aria-pressed", "false"); }
+  } else {
+    const sb = $("soloDots");
+    if (sb) { sb.classList.add("on"); sb.setAttribute("aria-pressed", "true"); }
+  }
+} catch (e) {}
 try {
   if (localStorage.getItem("lens-lexicon.frames.v1") === "1") {
     state.showAllFrames = true;
@@ -3919,11 +4015,15 @@ entriesEl.addEventListener("click", function (e) {
     const w = whyBtn.dataset.w || "";
     const ask = whyBtn.closest(".qask");
     if (kind === "skip") { if (ask) ask.remove(); return; }
-    if (kind === "box") addReport(w); else addWrong(w);
+    if (kind === "box") addReport(w, "box");
+    else if (kind === "label") addReport(w, "label");
+    else addWrong(w);
     if (ask) {
       ask.innerHTML = '<span>' + (kind === "box"
         ? "已记下：这是框的问题，不是你。"
-        : "已放进错题本，之后可以回来滚。") + '</span>';
+        : kind === "label"
+          ? "已记下：模型把这个东西认错了。"
+          : "已放进错题本，之后可以回来滚。") + '</span>';
     }
     return;
   }
@@ -4155,12 +4255,13 @@ btnExport.addEventListener("click", exportPNG);
 state.wrong = loadList(WRONG_KEY);
 state.reports = loadList(REPT_KEY);
 refreshWrongCount();
-$("wrongBtn").addEventListener("click", function () {
-  const p = $("wrongPane");
-  p.hidden = !p.hidden;
-  if (!p.hidden) renderWrong();
+$("wpClose").addEventListener("click", function () {
+  state.filter = "all";
+  Array.prototype.forEach.call($("filters").children, function (b) {
+    b.classList.toggle("on", b.dataset.filter === "all");
+  });
+  renderEntries();
 });
-$("wpClose").addEventListener("click", function () { $("wrongPane").hidden = true; });
 $("wpExport").addEventListener("click", exportWrong);
 $("wpList").addEventListener("click", function (e) {
   const d = e.target.closest ? e.target.closest("[data-wdel]") : null;
@@ -4190,11 +4291,47 @@ if (peekMode) {
       setTimeout(function () {
         const w = entriesEl.querySelector('[data-why="word"]');
         if (w) w.click();
-        setTimeout(function () { $("wrongBtn").click(); }, 300);
+        setTimeout(function () {
+          state.filter = "wrong";
+          Array.prototype.forEach.call($("filters").children, function (b) {
+            b.classList.toggle("on", b.dataset.filter === "wrong");
+          });
+          renderEntries();
+        }, 300);
       }, 300);
     }, 250);
   });
   mo.observe(entriesEl, { childList: true, subtree: true });
+}
+
+/* 调试：?asktest=1 点第一行「答案」→ 再强制整表重绘一次
+   （等价于点词头看英英释义那个动作），用来确认「是哪种？」不会跟着一起消失 */
+if (/asktest=1/.test(location.search)) {
+  const mo2 = new MutationObserver(function () {
+    const b2 = entriesEl.querySelector("[data-peek]");
+    if (!b2) return;
+    mo2.disconnect();
+    setTimeout(function () {
+      b2.click();
+      setTimeout(function () {
+        state.hoverWord = null; state.pin = null;
+        renderEntries();
+        draw();
+      }, 700);
+    }, 250);
+  });
+  mo2.observe(entriesEl, { childList: true, subtree: true });
+}
+
+/* 调试：?unlock=1 直接点「全部揭开」，把一档练完、看解锁提示长什么样 */
+if (/unlock=1/.test(location.search)) {
+  const mo3 = new MutationObserver(function () {
+    const b3 = $("quizToggleAll");
+    if (!b3 || $("quizBar").hidden) return;
+    mo3.disconnect();
+    setTimeout(function () { b3.click(); }, 300);
+  });
+  mo3.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
 }
 
 /* 手机底部动作条 */
