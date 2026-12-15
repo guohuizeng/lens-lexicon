@@ -279,6 +279,10 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
 .follow:hover{color:var(--accent);border-color:var(--accent);opacity:1}
 .ipa{font-family:"Charis SIL","Times New Roman",serif;font-size:12.5px;color:var(--ink-2);letter-spacing:.01em}
 .alias{font-family:Newsreader,Georgia,serif;font-size:13px;color:var(--ink-3);letter-spacing:.01em;font-style:italic}
+/* 方位暗示：这个编号在挨着它的那个东西的哪一边。平时浅着，指到这一行才显出来 */
+.bear{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;color:var(--ink-3);
+  letter-spacing:.02em;white-space:nowrap;padding-left:2px;opacity:.45;transition:opacity .16s ease}
+.entry:hover .bear,.entry.hot .bear{opacity:1;color:var(--ink-2)}
 .meta{margin-top:5px;font-size:13px;color:var(--ink-2);line-height:1.65;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .pos{font-family:"Charis SIL",serif;font-style:italic;color:var(--ink-3);font-size:11.5px}
 .count{font-family:"IBM Plex Mono",monospace;font-size:9.5px;color:var(--ink-3);letter-spacing:.06em;margin-left:auto}
@@ -1687,6 +1691,54 @@ function iouBox(a, b){
   return uni > 0 ? inter / uni : 0;
 }
 
+/* 两样东西挨在一起的时候（托盘和盘里的红薯、上下两层货架），光看编号分不出谁是谁。
+   这里给一句方位暗示：我在这位邻居的上面 / 下面 / 左边 / 右边。
+   只有两个编号真的压在一起才给（图宽 4.5% 以内），别处不啰嗦；也不画在图上，
+   免得又多一层东西。 */
+function bearingOf(b){
+  if (!b || !b.box) return null;
+  const cx = function (o) { return o.anchor ? o.anchor.x : (o.box.xmin + o.box.xmax) / 2; };
+  const cy = function (o) { return o.anchor ? o.anchor.y : (o.box.ymin + o.box.ymax) / 2; };
+  let best = null, bd = Infinity;
+  // 百分比坐标在长图上不是等比：纵向 1% 比横向 1% 的像素更少。统一折算成「宽度」再算距离，
+  // 否则竖拍的图上，明明隔得不近的两个点也会被判成贴在一起。
+  const cvEl = document.getElementById("canvas");
+  const ratio = (cvEl && cvEl.width) ? (cvEl.height / cvEl.width) : 1.33;
+  (state.boxes || []).forEach(function (o, i) {
+    if (!o || o === b || !o.box || (o.kind || "n") !== "n") return;
+    const dx = cx(o) - cx(b), dy = cy(o) - cy(b);
+    const d = Math.hypot(dx, dy * ratio);
+    // 分不清的根源不是框，是两个编号压在一起——图上只差照片宽度的几个百分点，
+    // 谁也认不出谁。隔得开的（哪怕框套框，比如人戴口罩）本来就能分清，不必说话。
+    if (d > 5.5) return;
+    if (d < bd) { bd = d; best = { dx: dx, dy: dy, num: o.num || (i + 1) }; }
+  });
+  if (!best || bd > 11) return null;
+  const num = String(best.num).padStart(2, "0");
+  // 竖着叠的（托盘 / 盘里的东西）最容易混，先判上下
+  if (Math.abs(best.dy) >= Math.abs(best.dx) * 0.8) {
+    return {
+      en: (best.dy > 0 ? "above " : "below ") + num,
+      zh: best.dy > 0 ? "在上方那个的上面" : "在下方那个的下面"
+    };
+  }
+  return {
+    en: (best.dx > 0 ? "left of " : "right of ") + num,
+    zh: best.dx > 0 ? "在它左边" : "在它右边"
+  };
+}
+
+function bearHtml(e){
+  const bx = e && (e.box || (state.boxes || []).filter(function (x) { return x.word === e.word; })[0]);
+  if (!bx) return "";
+  const be = bearingOf(bx);
+  if (!be) return "";
+  const arrow = be.en.indexOf("above") === 0 ? "\u2191"
+    : be.en.indexOf("below") === 0 ? "\u2193"
+    : be.en.indexOf("left") === 0 ? "\u2190" : "\u2192";
+  return '<span class="bear" title="' + esc(be.zh) + '">' + arrow + " " + esc(be.en) + "</span>";
+}
+
 function buildCloudBoxes(items, fallbackKind){
   const seen = new Set();
   const boxes = [];
@@ -2883,26 +2935,6 @@ function draw(){
     // 两个物体挨得很近时，编号会叠成一团。圆点沿连线推开一点，再用细线接回物体本身。
     const placedDots = [];
     const minD = dotR * 2.62;
-    // 两样东西挨得太近（8 号托盘和 9 号红薯那种上下堆着的），光看两个圆点
-    // 根本分不出谁是谁。凡是"附近还有别人"的编号，就把它的框淡淡地画出来，
-    // 让界线自己说话；画面别处依旧一个框都不画，不搅局。
-    const nearSet = new Set();
-    (function () {
-      const pts = state.boxes.filter(function (b) { return b && b.box; }).map(function (b) {
-        return {
-          b: b,
-          x: (b.anchor ? b.anchor.x : (b.box.xmin + b.box.xmax) / 2) / 100 * cw,
-          y: (b.anchor ? b.anchor.y : (b.box.ymin + b.box.ymax) / 2) / 100 * ch
-        };
-      });
-      for (let i = 0; i < pts.length; i++) {
-        for (let j = i + 1; j < pts.length; j++) {
-          if (Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) < dotR * 3.2) {
-            nearSet.add(pts[i].b); nearSet.add(pts[j].b);
-          }
-        }
-      }
-    })();
     const avoidDot = function (x0, y0, k) {
       let x = x0, y = y0;
       for (let round = 0; round < 8; round++) {
@@ -2929,10 +2961,8 @@ function draw(){
     state.boxes.forEach(function (b, i) {
       // 只留当前：答题时鼠标停在哪一条（或光标在哪一格），画面上就只留那一个编号，
       // 别的一概让开。小东西本来就被编号盖着看不见，十来个编号一起压上去更没法看。
-      // 例外是紧挨着它的那一个：比如 8 号托盘和 9 号红薯，留着一个反而分不清，
-      // 两个一起亮出来才好对比。
       const hotW = state.focusedWord || state.hoverWord;
-      if (state.soloDots && quizDots && hotW && b.word !== hotW && !state.showAllFrames && !nearSet.has(b)) {
+      if (state.soloDots && quizDots && hotW && b.word !== hotW && !state.showAllFrames) {
         b._dx = null; b._dy = null;
         return;
       }
@@ -2943,13 +2973,11 @@ function draw(){
       // 把圆点真正的像素位置存下来：双击改框要靠它认"你点的是哪一个"
       b._dx = ax; b._dy = ay; b._dr = dotR;
       const isHot = (state.hoverWord || state.focusedWord) && b.word === (state.focusedWord || state.hoverWord);
-      // 自测时默认不画框（11 个框一起出来太乱）。只有三种情况把框亮出来：
-      // 悬停/光标停在那一行、开了「全部框」、或者它跟别的东西挤在一起（nearSet）。
-      // 最后一种画得很淡——它不是主角，只负责把界线摆明白。
-      const near = nearSet.has(b);
-      const frameOn = quizDots && (state.showAllFrames || !!isHot || near);
+      // 自测时默认不画框（11 个框一起出来太乱）。只有两种情况把框亮出来：
+      // 悬停/光标停在那一行，或者开了「全部框」。
+      const frameOn = quizDots && (state.showAllFrames || !!isHot);
       if (frameOn) {
-        const faint = near && !isHot && !state.showAllFrames;
+        const faint = false;   // 留个位置：框的"淡显"档已经不用了，只画实框
         const bx0 = b.box.xmin / 100 * cw, by0 = b.box.ymin / 100 * ch;
         const bw0 = Math.max(4, b.box.xmax / 100 * cw - bx0);
         const bh0 = Math.max(4, b.box.ymax / 100 * ch - by0);
@@ -3415,6 +3443,7 @@ function renderEntries(){
           ? '<div class="meta">' +
               (e.pos ? '<span class="pos">' + esc(e.pos) + '</span>' : '') +
               (state.showZh ? '<span>' + esc(e.zh || "—") + '</span>' : '') +
+              bearHtml(e) +
               '<button class="follow" data-follow="' + esc(e.word) + '" title="先正常读一遍，再慢速读一遍，跟着念">↻ 跟读</button>' +
             '</div>'
           : '') +
