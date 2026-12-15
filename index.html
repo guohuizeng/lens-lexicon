@@ -280,9 +280,16 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
 .ipa{font-family:"Charis SIL","Times New Roman",serif;font-size:12.5px;color:var(--ink-2);letter-spacing:.01em}
 .alias{font-family:Newsreader,Georgia,serif;font-size:13px;color:var(--ink-3);letter-spacing:.01em;font-style:italic}
 /* 方位暗示：这个编号在挨着它的那个东西的哪一边。平时浅着，指到这一行才显出来 */
-.bear{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;color:var(--ink-3);
-  letter-spacing:.02em;white-space:nowrap;padding-left:2px;opacity:.45;transition:opacity .16s ease}
+.bear{display:inline-flex;align-items:center;gap:5px;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;color:rgba(138,137,124,.92);
+  letter-spacing:.02em;white-space:nowrap;transition:color .16s ease}
 .entry:hover .bear,.entry.hot .bear{opacity:1;color:var(--ink-2)}
+.bsw{width:8px;height:8px;flex:none;display:inline-block;border-radius:50%;
+  box-shadow:0 0 0 1px rgba(245,242,233,.9)}
+/* 答题时这一条要显眼：你正需要它，不能藏 */
+.bear--q{opacity:1;color:var(--accent);background:rgba(168,51,31,.07);
+  border:1px solid rgba(168,51,31,.26);padding:3px 8px;font-size:11px;letter-spacing:.03em}
+.qbear{margin-top:7px;display:flex}
 .meta{margin-top:5px;font-size:13px;color:var(--ink-2);line-height:1.65;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .pos{font-family:"Charis SIL",serif;font-style:italic;color:var(--ink-3);font-size:11.5px}
 .count{font-family:"IBM Plex Mono",monospace;font-size:9.5px;color:var(--ink-3);letter-spacing:.06em;margin-left:auto}
@@ -1711,32 +1718,46 @@ function bearingOf(b){
     // 分不清的根源不是框，是两个编号压在一起——图上只差照片宽度的几个百分点，
     // 谁也认不出谁。隔得开的（哪怕框套框，比如人戴口罩）本来就能分清，不必说话。
     if (d > 5.5) return;
-    if (d < bd) { bd = d; best = { dx: dx, dy: dy, num: o.num || (i + 1) }; }
+    if (d < bd) { bd = d; best = { dx: dx, dy: dy, num: o.num || (i + 1), idx: i, box: o }; }
   });
   if (!best || bd > 11) return null;
   const num = String(best.num).padStart(2, "0");
   // 竖着叠的（托盘 / 盘里的东西）最容易混，先判上下
   if (Math.abs(best.dy) >= Math.abs(best.dx) * 0.8) {
     return {
+      dx: best.dx, dy: best.dy,
       en: (best.dy > 0 ? "above " : "below ") + num,
       zh: best.dy > 0 ? "在上方那个的上面" : "在下方那个的下面"
     };
   }
   return {
+    dx: best.dx, dy: best.dy,
     en: (best.dx > 0 ? "left of " : "right of ") + num,
     zh: best.dx > 0 ? "在它左边" : "在它右边"
   };
 }
 
-function bearHtml(e){
-  const bx = e && (e.box || (state.boxes || []).filter(function (x) { return x.word === e.word; })[0]);
+/* 两个挨在一起的编号，用一对颜色区分：在上/左的那个偏青，在下/右的那个偏朱红。
+   按几何位置定色，两边互相指的时候一定不同色，不用去比编号。
+   图上的圆点和右边那行的小色块是同一个颜色，对着看就分得开。 */
+function pairColorOf(be){
+  if (!be) return null;
+  const vert = Math.abs(be.dy) > 1e-9;
+  const first = vert ? be.dy > 0 : be.dx > 0;
+  return first ? "#35606B" : "#A8331F";
+}
+
+function bearHtml(e, big, selfNum){
+  const bx = (state.boxes || []).filter(function (x) { return x.word === e.word; })[0] || (e && e.box);
   if (!bx) return "";
   const be = bearingOf(bx);
   if (!be) return "";
+  const col = pairColorOf(be);
   const arrow = be.en.indexOf("above") === 0 ? "\u2191"
     : be.en.indexOf("below") === 0 ? "\u2193"
     : be.en.indexOf("left") === 0 ? "\u2190" : "\u2192";
-  return '<span class="bear" title="' + esc(be.zh) + '">' + arrow + " " + esc(be.en) + "</span>";
+  return '<span class="bear' + (big ? ' bear--q' : '') + '" title="' + esc(be.zh) + '">' +
+    '<i class="bsw" style="background:' + col + '"></i>' + arrow + " " + esc(be.en) + "</span>";
 }
 
 function buildCloudBoxes(items, fallbackKind){
@@ -3047,9 +3068,13 @@ function draw(){
       ctx.save();
       ctx.beginPath();
       ctx.arc(ax, ay, dotR, 0, Math.PI * 2);
-      ctx.fillStyle = isHot ? "#A8331F" : "rgba(20,20,17,.92)";
+      // 和别的编号挤在一起时，改用一对可区分的颜色（青 / 朱红），右边那行的小圆点是同一个色，
+      // 对着看就知道哪个点指的是哪个东西。不挤的保持原来的墨色。
+      const bePair = bearingOf(b);
+      const pairCol = pairColorOf(bePair);
+      ctx.fillStyle = pairCol ? pairCol : (isHot ? "#A8331F" : "rgba(20,20,17,.92)");
       ctx.fill();
-      ctx.lineWidth = Math.max(1.5, dotR * 0.22);
+      ctx.lineWidth = Math.max(1.5, dotR * (isHot ? 0.3 : 0.22));
       ctx.strokeStyle = "rgba(255,255,255,.95)";
       ctx.stroke();
       ctx.restore();
@@ -3419,6 +3444,9 @@ function renderEntries(){
     const cached = dictStore[e.word.toLowerCase()];
     // 自测模式下，没核对过的词只留编号——先自己说
     const shown = !state.quiz || state.revealed.has(e.word);
+    // 方位提示在答题时也要给：这时候你最需要知道"08 号到底指哪个东西"。
+    // 提前算一次，免得同一行渲染两回。
+    const bear = bearHtml(e, !shown, i + 1);
     // 动作 / 形容是短语，英英词典查不到，词头就不做成可点的（免得点了空等）
     const phrase = state.scene !== "objects";
     return '<li class="entry' + hot + (open && shown ? " open" : "") + (shown ? "" : " masked") +
@@ -3443,10 +3471,10 @@ function renderEntries(){
           ? '<div class="meta">' +
               (e.pos ? '<span class="pos">' + esc(e.pos) + '</span>' : '') +
               (state.showZh ? '<span>' + esc(e.zh || "—") + '</span>' : '') +
-              bearHtml(e) +
+              bear +
               '<button class="follow" data-follow="' + esc(e.word) + '" title="先正常读一遍，再慢速读一遍，跟着念">↻ 跟读</button>' +
             '</div>'
-          : '') +
+          : (bear ? '<div class="qbear">' + bear + '</div>' : '')) +
         (shown && e.eg ? '<div class="eg">' + esc(e.eg) + '</div>' : '') +
         (shown && open && !phrase ? '<div class="ed" data-ed="' + esc(e.word) + '">' +
           (cached ? dictHTML(e.word, cached) : '<div class="ed-loading">Looking it up in the dictionary…</div>') +
