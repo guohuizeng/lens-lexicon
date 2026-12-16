@@ -282,17 +282,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
 .follow:hover{color:var(--accent);border-color:var(--accent);opacity:1}
 .ipa{font-family:"Charis SIL","Times New Roman",serif;font-size:12.5px;color:var(--ink-2);letter-spacing:.01em}
 .alias{font-family:Newsreader,Georgia,serif;font-size:13px;color:var(--ink-3);letter-spacing:.01em;font-style:italic}
-/* 方位暗示：这个编号在挨着它的那个东西的哪一边。平时浅着，指到这一行才显出来 */
-.bear{display:inline-flex;align-items:center;gap:5px;
-  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;color:rgba(138,137,124,.92);
-  letter-spacing:.02em;white-space:nowrap;transition:color .16s ease}
-.entry:hover .bear,.entry.hot .bear{opacity:1;color:var(--ink-2)}
-.bsw{width:8px;height:8px;flex:none;display:inline-block;border-radius:50%;
-  box-shadow:0 0 0 1px rgba(245,242,233,.9)}
-/* 答题时这一条要显眼：你正需要它，不能藏 */
-.bear--q{opacity:1;color:var(--accent);background:rgba(168,51,31,.07);
-  border:1px solid rgba(168,51,31,.26);padding:3px 8px;font-size:11px;letter-spacing:.03em}
-.qbear{margin-top:7px;display:flex}
+/* 方位暗示的样式（.bear / .bsw / .bear--q / .qbear）已经连同功能一起删掉 */
 .meta{margin-top:5px;font-size:13px;color:var(--ink-2);line-height:1.65;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .pos{font-family:"Charis SIL",serif;font-style:italic;color:var(--ink-3);font-size:11.5px}
 .count{font-family:"IBM Plex Mono",monospace;font-size:9.5px;color:var(--ink-3);letter-spacing:.06em;margin-left:auto}
@@ -1802,7 +1792,9 @@ function iouBox(a, b){
   return uni > 0 ? inter / uni : 0;
 }
 
-/* 两样东西挨在一起的时候（托盘和盘里的红薯、上下两层货架），光看编号分不出谁是谁。
+/* ⚠️ 下面 bearingOf / pairColorOf / bearHtml 三个函数已经**停用**（界面上的方位词、
+   青红双色、参照虚线框全部撤掉了，用户明确不要）。留着只为看懂历史，不要重新调用。
+   两样东西挨在一起的时候（托盘和盘里的红薯、上下两层货架），光看编号分不出谁是谁。
    这里给一句方位暗示：我在这位邻居的上面 / 下面 / 左边 / 右边。
    只有两个编号真的压在一起才给（图宽 4.5% 以内），别处不啰嗦；也不画在图上，
    免得又多一层东西。 */
@@ -3061,8 +3053,8 @@ function draw(){
     const dotR = Math.min(cw * 0.032, Math.max(9, 13 * scale));
     state.chips = [];
     const dotRects = [], labelJobs = [];
-    const bigArrows = [];
-    // 两个物体挨得很近时，编号会叠成一团。圆点沿连线推开一点，再用细线接回物体本身。
+    // 两个物体挨得很近时，编号会叠成一团。圆点沿连线推开一点。
+    // （以前推开之后会再用细线接回物体，那条线和"大框小箭头"一起删掉了，见下文）
     const placedDots = [];
     const minD = dotR * 2.62;
     const avoidDot = function (x0, y0, k) {
@@ -3153,50 +3145,13 @@ function draw(){
         }
           ctx.restore();
         }
-        // 框大得离谱的时候（tree 罩住整栋楼那种），框只能说明"模型划了多大一块"，
-        // 说不清"它到底认的是哪儿"。所以补一个小箭头指到它认定的那个点，
-        // 先记下来，等标签都画完再画，不然会被标签盖住。
-        if (bigObj) {
-          bigArrows.push({ x: ax0, y: ay0, L: Math.max(34, Math.min(cw, ch) * 0.058) });
-        }
-        // 这条要是带着方位提示，就把「参照的那个东西」也框出来：虚线、同色、角上标它的编号。
-        // 讲的是图上两样东西谁上谁下，不是两个圆点谁上谁下——圆点会被推开，位置不可信。
-        const beRef = bearingOf(b);
-        if (beRef && beRef.box) {
-          const o = beRef.box;
-          const ox0 = o.box.xmin / 100 * cw, oy0 = o.box.ymin / 100 * ch;
-          const ow0 = Math.max(4, o.box.xmax / 100 * cw - ox0);
-          const oh0 = Math.max(4, o.box.ymax / 100 * ch - oy0);
-          const refCol = "rgba(53,96,107,.95)";   // 参照那个一律青色：和当前这条的红实框分开，谁是我、谁是它，一眼看得出
-          ctx.save();
-          ctx.setLineDash([6, 5]);
-          ctx.lineWidth = 1.7;
-          ctx.strokeStyle = refCol;
-          ctx.strokeRect(ox0, oy0, ow0, oh0);
-          ctx.setLineDash([]);
-          const tag = String(beRef.num).padStart(2, "0");
-          ctx.font = "600 " + Math.round(dotR * 0.92) + "px " + FONT_MONO;
-          const tw = ctx.measureText(tag).width;
-          const th = dotR * 1.45;
-          const tx = ox0 - 1, ty = Math.max(0, oy0 - th - 2);
-          ctx.fillStyle = refCol;
-          ctx.fillRect(tx, ty, tw + dotR * 0.7, th);
-          ctx.fillStyle = "#F5F2E9";
-          ctx.textAlign = "left";
-          ctx.textBaseline = "middle";
-          ctx.fillText(tag, tx + dotR * 0.24, ty + th / 2 + 0.5);
-          ctx.textAlign = "left";
-          ctx.textBaseline = "alphabetic";
-          ctx.restore();
-        }
+        // 大框的小箭头、方位参照框，全部删掉了（见下文"编号"那一段的说明）。
       }
       // 编号被推开过时以前会画一条细线接回物体，还会在物体上点一个小红点。
       // 已经删掉：那条线的方向太容易被读成"从 A 指向 B"，反而让人以为标错了东西。
       // 编号尽量贴着物体本身说话，比牵一根线更不容易误会。
-      // 和别的编号挤在一起时，改用一对可区分的颜色（青 / 朱红），右边那行的小圆点是同一个色，
-      // 对着看就知道哪个点指的是哪个东西。不挤的保持原来的墨色。
-      const bePair = bearingOf(b);
-      const pairCol = pairColorOf(bePair);
+      // 所有编号一律墨色，只有"正在答的那一个"用朱红 + 闪烁区分——
+      // 青红双色配对、方位词（↑ above 04 / ↓ below 03）和参照虚线框都已撤掉。
       // 正在输入的那一条：编号**自己**一闪一闪——明暗为主，再带一点点胀缩。
       // 暗的时候几乎透明，底下的东西就露出来了；亮的时候清清楚楚是个"08"。
       // 不往旁边加任何东西（水波纹、光圈、外框都不要再加）。
@@ -3219,7 +3174,7 @@ function draw(){
       if (pulsing) ctx.globalAlpha = 0.3 + 0.7 * pk;
       ctx.beginPath();
       ctx.arc(ax, ay, rr, 0, Math.PI * 2);
-      ctx.fillStyle = pairCol ? pairCol : (isHot ? "#A8331F" : "rgba(20,20,17,.92)");
+      ctx.fillStyle = isHot ? "#A8331F" : "rgba(20,20,17,.92)";
       ctx.fill();
       ctx.lineWidth = Math.max(1.5, dotR * (isHot ? 0.3 : 0.22));
       ctx.strokeStyle = "rgba(255,255,255,.95)";
@@ -3300,34 +3255,8 @@ function draw(){
       state.chips.push({ b: j.b, x: r.x, y: r.y, w: w, h: h });
     });
     if (window.__lbl) document.title = "LBL " + window.__lbl.join(" ");
-    // 大框的小箭头压在最后画：这一笔是"就是这儿"，不能被任何标签压住
-    bigArrows.forEach(function (a) {
-      const L = a.L, ex = a.x, ey = a.y;
-      const sx = ex + L * 1.35, sy = ey - L * 1.35;
-      const ux = ex - sx, uy = ey - sy, ul = Math.hypot(ux, uy) || 1;
-      const nx = ux / ul, ny = uy / ul, head = L * 0.34;
-      const pass = function (w, color, alpha) {
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = w;
-        ctx.setLineDash([]);
-        ctx.lineCap = "round"; ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(ex - nx * head, ey - ny * head);
-        ctx.stroke();
-        const px = -ny, py = nx;
-        ctx.beginPath();
-        ctx.moveTo(ex, ey);
-        ctx.lineTo(ex - nx * head + px * head * 0.6, ey - ny * head + py * head * 0.6);
-        ctx.lineTo(ex - nx * head - px * head * 0.6, ey - ny * head - py * head * 0.6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      };
-      pass(Math.max(5, L * 0.17), "rgba(245,242,233,.92)", 0.9);
-      pass(Math.max(2.2, L * 0.075), "#A8331F", 1);
-    });
+    // 大框那个小箭头已经删了（用户明确说"怎么还在啊这个箭线"，看一次就误读成"指向某个东西"）。
+    // 不要再加回来。
     drawPending();
     return;
   }
@@ -3560,9 +3489,7 @@ function renderEntries(){
     const cached = dictStore[e.word.toLowerCase()];
     // 自测模式下，没核对过的词只留编号——先自己说
     const shown = !state.quiz || state.revealed.has(e.word);
-    // 方位提示在答题时也要给：这时候你最需要知道"08 号到底指哪个东西"。
-    // 提前算一次，免得同一行渲染两回。
-    const bear = bearHtml(e, !shown, i + 1);
+    // 方位提示（↑ above 04 / ↓ below 03）和青红双色配对已经整体撤掉，不再渲染。
     // 动作 / 形容是短语，英英词典查不到，词头就不做成可点的（免得点了空等）
     const phrase = state.scene !== "objects";
     return '<li class="entry' + hot + (open && shown ? " open" : "") + (shown ? "" : " masked") +
@@ -3587,10 +3514,9 @@ function renderEntries(){
           ? '<div class="meta">' +
               (e.pos ? '<span class="pos">' + esc(e.pos) + '</span>' : '') +
               (state.showZh ? '<span>' + esc(e.zh || "—") + '</span>' : '') +
-              bear +
               '<button class="follow" data-follow="' + esc(e.word) + '" title="先正常读一遍，再慢速读一遍，跟着念">↻ 跟读</button>' +
             '</div>'
-          : (bear ? '<div class="qbear">' + bear + '</div>' : '')) +
+          : '') +
         (shown && e.eg ? '<div class="eg">' + esc(e.eg) + '</div>' : '') +
         (shown && open && !phrase ? '<div class="ed" data-ed="' + esc(e.word) + '">' +
           (cached ? dictHTML(e.word, cached) : '<div class="ed-loading">Looking it up in the dictionary…</div>') +
