@@ -3765,6 +3765,25 @@ try {
       } else if (ff > 120) clearInterval(tmFocus);
     }, 400);
   }
+  // ?autoanswer=3：识别完自动替你把前 3 条答对，用来验证"答对自动跳下一条"（自己测试用）
+  const autoAnswer = new URLSearchParams(location.search).get("autoanswer");
+  if (autoAnswer) {
+    const want = Math.max(1, parseInt(autoAnswer, 10) || 1);
+    let aa = 0;
+    const tmAA = setInterval(function () {
+      aa++;
+      if (state.revealed.size >= want) {
+        document.title = "NEXT=" + ((document.activeElement && document.activeElement.dataset.q) || "none");
+        if (aa > want + 20) clearInterval(tmAA);
+        return;
+      }
+      const inp = document.querySelector(".entry .qin");
+      if (!inp) { if (aa > 200) clearInterval(tmAA); return; }
+      inp.value = inp.dataset.q;
+      submitRow(inp, false);
+      if (aa > 200) clearInterval(tmAA);
+    }, 700);
+  }
   // ?try=word：识别完自动替你打一次字（自己测试用，别写进说明书）
   const autoTry = new URLSearchParams(location.search).get("try");
   if (autoTry) {
@@ -4102,11 +4121,32 @@ function exportWrong(){
   setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
 }
 
-function qOk(word, msg){
+/* 答对以后把光标直接送到下一条还没答的输入框，手不用离开键盘。
+   只在"真的打对了"之后跳：点「答案」看答案、或者打错，光标都留在原地——
+   那时候你还没学会这个词，跳走反而是在催你。 */
+function focusNextPending(fromWord){
+  const all = Array.prototype.slice.call(entriesEl.querySelectorAll(".entry"));
+  let at = -1;
+  all.forEach(function (li, k) { if (li.dataset.word === fromWord) at = k; });
+  if (at < 0) return false;
+  for (let step = 1; step <= all.length; step++) {
+    const li = all[(at + step) % all.length];
+    const inp = li ? li.querySelector(".qin") : null;   // 已经揭开的行没有输入框，自动跳过
+    if (inp) {
+      state.hoverWord = null;
+      state.pin = null;
+      inp.focus();
+      try { inp.scrollIntoView({ block: "nearest" }); } catch (e) {}
+      return true;
+    }
+  }
+  return false;   // 这一档全答完了
+}
+function qOk(word, msg, advance){
   state.revealed.add(word);
   // 揭答案之后不再抢焦点。以前这里会把光标自动送进下一条的输入框，
   // 光标一走，左边亮的框就跟着跳到下一行，人只会以为自己点了 01 却亮了 02。
-  // 现在这一行先钉住，等你自己真的把鼠标挪走再说。
+  // 现在只有"答对了"才往下送（advance），其余情况先钉住，等你自己把鼠标挪走。
   state.focusedWord = null;
   state.hoverWord = word;
   state.pin = { word: word, x: _mx, y: _my, t: Date.now() };
@@ -4115,6 +4155,9 @@ function qOk(word, msg){
   maybeUnlock();
   const feed = $("quizFeed");
   if (feed) { feed.className = "qb-feed ok"; feed.textContent = msg; }
+  if (advance && !focusNextPending(word)) {
+    if (feed) feed.textContent = msg + " 这一档已经全部答完了。";
+  }
 }
 /* 单独一行核对：打对了回车，或者点这一行的「核对」；空着点「核对」＝直接看答案 */
 function submitRow(inp, force){
@@ -4130,11 +4173,11 @@ function submitRow(inp, force){
   }
   if (/[\u4e00-\u9fa5]/.test(raw)) { qBad(li, "这是英文练习：先自己把它换成英文，再来核对。"); return; }
   const target = qNorm(word);
-  if (qNorm(raw) === target) { qOk(word, "\u2713 " + answerLabel(word) + "，对了。"); return; }
+  if (qNorm(raw) === target) { qOk(word, "\u2713 " + answerLabel(word) + "，对了。", true); return; }
   // 同一件东西的另一个正规叫法，也算对
   const names = aliasNames(word);
   if (names.some(function (n) { return qNorm(n) === qNorm(raw); })) {
-    qOk(word, "\u2713 " + answerLabel(word) + "，都对。");
+    qOk(word, "\u2713 " + answerLabel(word) + "，都对。", true);
     return;
   }
   const hit = quizMatch(raw);
