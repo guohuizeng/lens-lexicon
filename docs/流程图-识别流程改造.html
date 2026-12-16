@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html style="margin:0;padding:0;">
+<head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background:#F5F2E9;">
+<div style="background:#F5F2E9;box-sizing:border-box;padding:34px 40px 30px;font-family:'Segoe UI','PingFang SC',sans-serif;color:#191A16;width:1180px;">
+
+  <div style="font-size:12px;letter-spacing:.18em;color:#8A8577;font-weight:600;">LENS LEXICON　·　识别流程改造</div>
+  <div style="font-size:26px;font-weight:600;margin-top:8px;letter-spacing:.01em;">一张图从上传到出题，中间该不该多问一句</div>
+  <div style="font-size:13px;color:#6B6759;margin-top:8px;line-height:1.7;max-width:900px;">
+    上面一条是现在的走法，下面一条是加上「先问场景」和那三件事之后的走法。朱红框是新增的两处，其余是既有环节。
+  </div>
+
+  <!-- 泳道 A -->
+  <div style="margin-top:30px;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="font-size:13px;font-weight:600;letter-spacing:.1em;color:#8A8577;">现在</div>
+      <div style="flex:1;height:1px;background:#DCD7C8;"></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin-top:14px;">
+      <div style="flex:1 1 150px;min-width:130px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;padding:12px 14px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#8A8577;letter-spacing:.12em;">01</div>
+        <div style="font-size:14px;font-weight:600;margin-top:5px;">上传照片</div>
+        <div style="font-size:11.5px;color:#6B6759;margin-top:4px;line-height:1.6;">什么也没交代</div>
+      </div>
+      <div style="flex:0 0 34px;display:flex;align-items:center;justify-content:center;color:#B8B2A0;font-size:15px;">→</div>
+      <div style="flex:1 1 230px;min-width:200px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;padding:12px 14px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#8A8577;letter-spacing:.12em;">02</div>
+        <div style="font-size:14px;font-weight:600;margin-top:5px;">两路同时跑</div>
+        <div style="font-size:11.5px;color:#6B6759;margin-top:4px;line-height:1.6;">名词一路　／　动作·形容一路<br>两路互相看不见</div>
+      </div>
+      <div style="flex:0 0 34px;display:flex;align-items:center;justify-content:center;color:#B8B2A0;font-size:15px;">→</div>
+      <div style="flex:1 1 150px;min-width:130px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;padding:12px 14px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#8A8577;letter-spacing:.12em;">03</div>
+        <div style="font-size:14px;font-weight:600;margin-top:5px;">直接出题</div>
+        <div style="font-size:11.5px;color:#6B6759;margin-top:4px;line-height:1.6;">模型说什么就是什么</div>
+      </div>
+    </div>
+    <div style="margin-top:10px;padding:10px 14px;background:rgba(168,51,31,.055);border-left:3px solid #A8331F;border-radius:4px;font-size:12.5px;color:#5C2A1C;line-height:1.75;">
+      后果：模型不知道这张图对你意味着什么，只能靠“这看起来像什么”去猜。于是红薯被写成 <span style="font-family:Consolas,monospace;">steaming sweet potatoes</span>（图里没有热气），<span style="font-family:Consolas,monospace;">arranging the tray</span> 的框飘到别人身上——它写的是“这种摊位一般会有的动作”，不是“这张图里的动作”。
+    </div>
+  </div>
+
+  <!-- 泳道 B -->
+  <div style="margin-top:28px;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="font-size:13px;font-weight:600;letter-spacing:.1em;color:#A8331F;">改后</div>
+      <div style="flex:1;height:1px;background:#DCD7C8;"></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:stretch;margin-top:14px;">
+
+      <div style="flex:1 1 118px;min-width:104px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;padding:11px 12px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#8A8577;">01</div>
+        <div style="font-size:13.5px;font-weight:600;margin-top:4px;">上传照片</div>
+      </div>
+      <div style="flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:#B8B2A0;">→</div>
+
+      <div style="flex:1 1 140px;min-width:120px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;padding:11px 12px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#8A8577;">02</div>
+        <div style="font-size:13.5px;font-weight:600;margin-top:4px;">预热看一眼</div>
+        <div style="font-size:11px;color:#6B6759;margin-top:3px;line-height:1.55;">1–2 秒，只猜场景<br>不认物体</div>
+      </div>
+      <div style="flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:#B8B2A0;">→</div>
+
+      <div style="flex:1 1 168px;min-width:150px;background:#FFF6F2;border:1.5px solid #A8331F;border-radius:10px;padding:11px 12px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#A8331F;font-weight:600;">03　新增</div>
+        <div style="font-size:13.5px;font-weight:600;margin-top:4px;">你点一下确认</div>
+        <div style="font-size:11px;color:#6B6759;margin-top:3px;line-height:1.55;">模型先猜，你只否决<br>3 秒不动就按猜的走</div>
+      </div>
+      <div style="flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:#B8B2A0;">→</div>
+
+      <div style="flex:1 1 150px;min-width:130px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;padding:11px 12px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#8A8577;">04</div>
+        <div style="font-size:13.5px;font-weight:600;margin-top:4px;">名词路先跑</div>
+        <div style="font-size:11px;color:#6B6759;margin-top:3px;line-height:1.55;">带着场景说明<br>拿回 10 个物体</div>
+      </div>
+      <div style="flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:#B8B2A0;">→</div>
+
+      <div style="flex:1 1 168px;min-width:150px;background:#FFF6F2;border:1.5px solid #A8331F;border-radius:10px;padding:11px 12px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#A8331F;font-weight:600;">05　新增</div>
+        <div style="font-size:13.5px;font-weight:600;margin-top:4px;">拿清单再跑第二路</div>
+        <div style="font-size:11px;color:#6B6759;margin-top:3px;line-height:1.55;">只能从这 10 个里挑<br>框必须落在它身上</div>
+      </div>
+      <div style="flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:#B8B2A0;">→</div>
+
+      <div style="flex:1 1 118px;min-width:104px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;padding:11px 12px;box-sizing:border-box;">
+        <div style="font-size:11px;color:#8A8577;">06</div>
+        <div style="font-size:13.5px;font-weight:600;margin-top:4px;">出题</div>
+      </div>
+
+    </div>
+    <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;">
+      <div style="flex:1 1 300px;min-width:250px;padding:10px 13px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:8px;font-size:12px;color:#5C5849;line-height:1.7;">
+        <b style="color:#191A16;">为什么第 03 步不能做成问卷</b><br>让你打一行字“这是菜市场摊位”，比模型自己猜还慢，你也未必比它说得准。所以是它先猜一个答案摆在你面前，你只需要点头或者改一个词——这一步本身也能顺便学一个英文词（<span style="font-family:Consolas,monospace;">market stall</span>）。
+      </div>
+      <div style="flex:1 1 300px;min-width:250px;padding:10px 13px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:8px;font-size:12px;color:#5C5849;line-height:1.7;">
+        <b style="color:#191A16;">代价要说清楚</b><br>两路从并行改成接力，识别时间从 6 秒左右涨到 9–10 秒。多出来的一次提问本身不额外花时间（在预热那 1–2 秒里就出来了）。
+      </div>
+    </div>
+  </div>
+
+  <!-- 四件事落点 -->
+  <div style="margin-top:30px;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="font-size:13px;font-weight:600;letter-spacing:.1em;color:#8A8577;">四件事分别治什么</div>
+      <div style="flex:1;height:1px;background:#DCD7C8;"></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;">
+      <div style="flex:1 1 250px;min-width:220px;box-sizing:border-box;padding:13px 15px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;">
+        <div style="font-size:11px;letter-spacing:.12em;color:#A8331F;font-weight:600;">你的想法</div>
+        <div style="font-size:15px;font-weight:600;margin-top:6px;">先问场景</div>
+        <div style="font-size:12px;color:#5C5849;line-height:1.75;margin-top:6px;">治“模型凭空想象”。它先知道这是摊位、你在哪一侧、重点看哪块，就不会拿“一般摊位该有什么”来套。</div>
+      </div>
+      <div style="flex:1 1 250px;min-width:220px;box-sizing:border-box;padding:13px 15px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;">
+        <div style="font-size:11px;letter-spacing:.12em;color:#A8331F;font-weight:600;">A　立规矩</div>
+        <div style="font-size:15px;font-weight:600;margin-top:6px;">能指出来才许写</div>
+        <div style="font-size:12px;color:#5C5849;line-height:1.75;margin-top:6px;">热、香、新鲜、刚出锅这类要靠常识补的词一律禁写；形容词只留包装、表面、颜色三种能看见的状态。</div>
+      </div>
+      <div style="flex:1 1 250px;min-width:220px;box-sizing:border-box;padding:13px 15px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;">
+        <div style="font-size:11px;letter-spacing:.12em;color:#A8331F;font-weight:600;">B　对清单</div>
+        <div style="font-size:15px;font-weight:600;margin-top:6px;">宾语必须有出处</div>
+        <div style="font-size:12px;color:#5C5849;line-height:1.75;margin-top:6px;">治“框飘到别人身上”。动作和形容里的名词只能从已确认的 10 个物体里挑，挑不到就不许写这一条。</div>
+      </div>
+      <div style="flex:1 1 250px;min-width:220px;box-sizing:border-box;padding:13px 15px;background:#FBFAF5;border:1px solid #DCD7C8;border-radius:10px;">
+        <div style="font-size:11px;letter-spacing:.12em;color:#A8331F;font-weight:600;">C　负例回路</div>
+        <div style="font-size:15px;font-weight:600;margin-top:6px;">越用越懂这张图</div>
+        <div style="font-size:12px;color:#5C5849;line-height:1.75;margin-top:6px;">每条后面加“这条不像这张图”，点一下记成负例，下次识别把最近几条当反面教材塞进去。</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:26px;padding-top:14px;border-top:1px solid #DCD7C8;font-size:11.5px;color:#8A8577;line-height:1.7;">
+    图内英文词均取自本工具在菜市场测试图上的真实输出，不是示意数据。
+  </div>
+
+</div>
+</body>
+</html>
