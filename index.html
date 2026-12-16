@@ -175,6 +175,9 @@ body{padding-bottom:96px}
 .tb-btn:hover{border-color:var(--ink);color:var(--ink)}
 .tb-btn[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--paper-2)}
 .tb-export{padding:7px 14px;font-size:11px}
+/* 「换一张」每用完一张图都要点，放到外面来，顺便给它一点朱红，跟「设置」区分开 */
+.tb-new{color:var(--accent);border-color:rgba(168,51,31,.42);padding:7px 11px}
+.tb-new:hover{color:var(--accent);border-color:var(--accent);background:rgba(168,51,31,.06)}
 .settings{
   margin-top:12px;padding:13px 16px;border:1px solid var(--rule);background:rgba(255,255,255,.42);
   display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;
@@ -677,7 +680,6 @@ body.is-sentence #quizBar{display:none!important}
           <input type="checkbox" id="dedupe" checked>
           <span class="track"></span><span class="txt">同词只标一次</span>
         </label>
-        <button class="btn" id="btnReset">换一张</button>
       </div>
       <div class="set-row">
         <div class="set-label">手机</div>
@@ -812,6 +814,7 @@ body.is-sentence #quizBar{display:none!important}
           <input type="checkbox" id="quizMode" checked>
           <span class="track"></span><span class="txt">自测</span>
         </label>
+        <button class="tb-btn tb-new" id="btnReset" title="重新选一张照片">换一张</button>
         <button class="tb-btn" id="btnSettings" aria-expanded="false">设置</button>
         <button class="btn btn--solid tb-export" id="btnExport" disabled>导出</button>
       </div>
@@ -3187,21 +3190,9 @@ function draw(){
           ctx.restore();
         }
       }
-      // 编号被推开过：一条细线接回物体真正的位置，下面点一个小红点
-      // 正在输入的那一条把线换成朱红加粗——眼睛顺着线过去，就知道这个编号压着的是哪个东西
-      if (Math.hypot(ax - ax0, ay - ay0) > 1.5) {
-        ctx.save();
-        ctx.strokeStyle = isHot ? "rgba(168,51,31,.95)" : "rgba(20,20,17,.55)";
-        ctx.lineWidth = isHot ? Math.max(1.8, dotR * 0.16) : Math.max(1, dotR * 0.085);
-        ctx.beginPath();
-        ctx.moveTo(ax0, ay0); ctx.lineTo(ax, ay);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(ax0, ay0, Math.max(1.6, dotR * 0.15), 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(168,51,31,.92)";
-        ctx.fill();
-        ctx.restore();
-      }
+      // 编号被推开过时以前会画一条细线接回物体，还会在物体上点一个小红点。
+      // 已经删掉：那条线的方向太容易被读成"从 A 指向 B"，反而让人以为标错了东西。
+      // 编号尽量贴着物体本身说话，比牵一根线更不容易误会。
       // 和别的编号挤在一起时，改用一对可区分的颜色（青 / 朱红），右边那行的小圆点是同一个色，
       // 对着看就知道哪个点指的是哪个东西。不挤的保持原来的墨色。
       const bePair = bearingOf(b);
@@ -3289,40 +3280,9 @@ function draw(){
         window.__lbl.push(j.b.word + "=" + Math.round(Math.hypot(r.x + w / 2 - j.ax, r.y + h / 2 - j.ay)) +
           "/w" + Math.round(w) + "/h" + Math.round(h));
       }
-      // 标签紧贴着编号时什么都不画——两条边挨着，谁是它的不用解释。
-      // 只有被画面边界挤开、或者实在没地方站才牵线，而且箭头落在编号上，
-      // 一眼读出"这个词标的是这个点"。
-      const ccx = r.x + w / 2, ccy = r.y + h / 2;
-      const lvx = j.ax - ccx, lvy = j.ay - ccy;
-      const llen = Math.hypot(lvx, lvy) || 1;
-      const sx = lvx ? (w / 2) / Math.abs(lvx) : Infinity;
-      const sy = lvy ? (h / 2) / Math.abs(lvy) : Infinity;
-      const sc = Math.min(sx, sy);
-      const ex = ccx + lvx * sc, ey = ccy + lvy * sc;               // 线从标签边上出发
-      const ux = lvx / llen, uy = lvy / llen;
-      const tipX = j.ax - ux * (dotR + 2.5), tipY = j.ay - uy * (dotR + 2.5);  // 箭头尖顶到编号外沿
-      const head = Math.max(5, Math.min(9, dotR * 0.46));
-      const backX = tipX - ux * head, backY = tipY - uy * head;
-      if (Math.hypot(tipX - ex, tipY - ey) > Math.max(6, dotR * 0.55)) {
-        ctx.save();
-        ctx.strokeStyle = "rgba(25,26,22,.72)";
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(ex, ey);
-        ctx.lineTo(backX, backY);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        const px = -uy, py = ux;
-        ctx.beginPath();
-        ctx.moveTo(tipX, tipY);
-        ctx.lineTo(backX + px * head * 0.58, backY + py * head * 0.58);
-        ctx.lineTo(backX - px * head * 0.58, backY - py * head * 0.58);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(20,20,17,.7)";
-        ctx.fill();
-        ctx.restore();
-      }
+      // 以前标签被边界挤开时会牵一条虚线箭头回编号。已经删掉：
+      // 那条箭头很容易被读成"这个单词指向那个东西"，方向一含糊就成了误导。
+      // 现在标签只靠"紧贴编号"表达归属，放不下的方向自然会往空处站。
       ctx.globalAlpha = 0.97;
       ctx.fillStyle = "#F5F2E9";
       if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(r.x, r.y, w, h, 3); ctx.fill(); }
