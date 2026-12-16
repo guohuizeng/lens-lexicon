@@ -251,6 +251,28 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
 .tap-toggle[aria-pressed="true"] .sw{background:var(--accent)}
 .tap-toggle[aria-pressed="true"] .sw::after{transform:translateX(10px)}
 .tap-note{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.04em;color:var(--ink-3)}
+/* 这张图是什么：上传后问一次，答案写进两路 prompt。
+   同一个东西在不同场景里叫法不一样（摊位上叫 tray 不叫 plate），
+   不告诉它这是哪儿，它就按「一般照片」凑一套词，动作和形容最容易跑偏。
+   放在照片信息下面、点图查词上面——它是对这张图的注解，不是工具开关。 */
+.scene-row{display:flex;align-items:flex-start;gap:9px;padding:11px 0 0;flex-wrap:wrap}
+.scene-row > .scene-k{padding-top:5px;flex:0 0 auto}
+.scene-k{font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink-3)}
+.scene-tags{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.scene-tag{display:inline-flex;align-items:center;cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.03em;
+  color:var(--ink-2);background:none;border:1px solid var(--line);border-radius:999px;
+  padding:4px 10px;transition:.16s;white-space:nowrap}
+.scene-tag:hover{border-color:var(--ink-3);color:var(--ink)}
+.scene-tag[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:rgba(168,51,31,.06)}
+.scene-tag.scene-more{border:0;padding:5px 3px;color:var(--ink-3);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.scene-tag.scene-more:hover{color:var(--accent)}
+.scene-input{width:100%;margin-top:9px;font-family:"IBM Plex Mono",Consolas,monospace;font-size:11px;
+  color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--line);
+  padding:5px 2px;outline:none;letter-spacing:.02em}
+.scene-input:focus{border-bottom-color:var(--accent)}
+.scene-err{font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;color:var(--ink-3);padding-top:4px}
 .entries{list-style:none;margin:0;padding:0}
 .entry{
   padding:13px 0 12px;border-bottom:1px solid var(--rule);
@@ -707,6 +729,13 @@ body.is-sentence #quizBar{display:none!important}
       <div id="capRight">0 个物体<i class="dot"></i>0 个词</div>
     </div>
 
+    <!-- 这张图拍的是什么：先问一句，再让它去认。
+         答案会写进「东西」和「动作·形容」两路的提示词，同一堆东西在摊位、厨房、街道里叫法不一样。 -->
+    <div class="scene-row" id="sceneRow" hidden>
+      <span class="scene-k">这张图</span>
+      <span class="scene-tags" id="sceneTags"></span>
+    </div>
+
     <div class="tap-row" id="tapRow" hidden>
       <button class="tap-toggle" id="tapToggle" aria-pressed="false" title="打开后，点画面空白处会单独识别那个东西">
         <i class="sw"></i><span>点图查词</span>
@@ -1049,6 +1078,14 @@ const CLOUD_PROMPTS = { objects: CLOUD_PROMPT, actions: ACTION_PROMPT, adjective
 /* 一次拍完要拿到全套：两路并发。
    第一路：场景句（骨架，先不给用户看）+ 名词。第二路：动作 + 形容。
    分开问是因为一次要二十来项时模型会凑数、框也会偷懒，分开问质量稳得多。 */
+/* 场景那句话：用户先说了这是哪儿，两路都带上。
+   不写这一句，模型就按「一张普通照片」去套通用词表，摊位上的托盘会被叫成 plate。 */
+function placeHead(){
+  if (!state.place || !state.place.zh) return "";
+  return "这张照片拍的是：" + state.place.zh + (state.place.en ? "（" + state.place.en + "）" : "") +
+    "。按这个场景判断东西该怎么叫，同一个东西换个场景可能是另一个词。";
+}
+
 const PROMPT_NOUN = [
   "这是一张日常照片，我在给英语学习者做标注，请他学会身边每样东西的英文名。",
   "先在心里看懂这张图在发生什么，然后做两件事：写一句场景句，再列出画面里的东西。",
@@ -1065,13 +1102,114 @@ const PROMPT_NOUN = [
 const PROMPT_VERB_ADJ = [
   "这是一张日常照片，我在带英语学习者练「用英文说画面里在发生什么、它是什么样」。",
   "任务：给出 6–8 条，每一条都必须带 kind 字段，kind 只能是 v 或 a。",
-  "v（动作，3–4 条）：现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping the counter、holding a scraper。可以带一个画面里看得见的宾语。不要写 is / are，不要写成句子，不要带两个以上宾语。中文给动作的意思，2–4 个字。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
-  "a（形容，3–4 条）：写成「形容词 + 名词」：shiny counter、stacked bowls、steaming pot。优先挑状态、质地、温度；颜色和材质最多各一条。不要 beautiful / nice 这类空词。中文 2–5 个字。",
+  "写每一条之前先问自己一句：这条我能用手在图上指出来吗？指不出来的，不要写。",
+  "不许写要靠常识补充的东西：热、香、新鲜、刚出锅、干净、整齐、热闹——除非照片里能直接看见热气、水汽、污渍这类证据。托盘里平摆着的凉红薯不能写 steaming。",
+  "只写照片定格这一秒正在发生的动作，不写他接下来可能做的事：人站在摊位前往下伸手、手里还空着，就写 reaching for，不要写 picking up。",
+  "arranging、sorting、organizing、tidying、cleaning、wiping 这一类「整理」动词，除非能看见那个东西正在被搬动、被擦，否则一条都不要写。摊位前站着人，不等于他在整理摊位。",
+  "v（动作，3–4 条）：现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping the counter、holding a scraper。可以带一个画面里看得见的宾语，但必须是这只手或这件工具正贴着的那个东西：手在托盘上一块块摆，就写 arranging the tray；手离那个托盘很远，就不要把 tray 写进来。不要写 is / are，不要写成句子，不要带两个以上宾语。中文给动作的意思，2–4 个字。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
+  "a（形容，3–4 条）：写成「形容词 + 名词」：shiny counter、stacked bowls、wrapped corn。只写三种看得见的状态：被包着、叠着、盖着（wrapped、stacked、covered），表面反光或潮湿（shiny、wet、greasy），颜色。不写温度、气味、评价，不写 marbled 这类学习用不上的词。颜色和材质最多各一条。不要 beautiful / nice 这类空词。中文 2–5 个字。",
+  "每条都要带一个 why 字段：一句中文，说你凭什么这么写，只写你眼睛看见的东西（比如「他的手正捏着一块炸物」「玉米外面套着透明袋」）。凑不出这句证据的，这一条就不要报。",
+  "反面例子：一个人在托盘上挑炸物，托盘没被搬动也没被整理，这时候写 arranging the tray 就是错的——托盘没动，他只是伸手去拿，应该写 reaching for the pastries。",
   "三条硬规矩：1) 同一个东西不要重复报，已经说过的物体不要再拿它当 a 的主体；2) a 的框必须贴住那处特征本身，不许框整张桌子、整面墙，框比画面一半还大就是错的；3) 看不准的宁可不报，不要凑数。",
   "每条 v 再带一个 agent 字段：写做这个动作的人或物，用画面里的英文名词；看不准就写空字符串。",
   "输出格式：只输出 JSON 数组，每一条必须有 kind、en、zh、bbox。不要解释、不要 markdown 代码块：",
   '[{"kind":"v","en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520],"agent":"man"},{"kind":"a","en":"shiny counter","zh":"发亮的台面","bbox":[120,60,420,300]}]'
 ].join("");
+
+/* ---------- 2.5 这张图是什么 ---------- */
+/* 上传后先问一句「这是哪儿」，再让它去认。
+   为什么问：不告诉它场景，模型就按「一张普通照片」套通用词表——
+   摊位上盛红薯的不锈钢盘会被叫成 plate，摊主手里的夹子会被叫成 spoon。
+   为什么不让它自己猜：猜错一次，整批词全歪；你知道自己在哪儿，它不知道。
+   记在本机，下次同类图直接用上次的答案，不再打断。 */
+const PLACE_KEY = "lens-lexicon.place.v1";
+const PLACES = [
+  { k: "stall",   zh: "菜市场", en: "market stall" },
+  { k: "kitchen", zh: "厨房",   en: "kitchen" },
+  { k: "shop",    zh: "商店",   en: "shop" },
+  { k: "street",  zh: "街道",   en: "street" },
+  { k: "site",    zh: "工地",   en: "construction site" },
+  { k: "desk",    zh: "室内",   en: "indoor desk" }
+];
+function loadPlace(){
+  try {
+    const o = JSON.parse(localStorage.getItem(PLACE_KEY) || "null");
+    if (o && o.zh) return o;
+  } catch (e) {}
+  return null;
+}
+function savePlace(o){
+  try { localStorage.setItem(PLACE_KEY, JSON.stringify(o)); } catch (e) {}
+}
+/* 把场景标签画出来：当前选中的那个是朱红实边，其余是灰边 */
+function renderPlaces(){
+  const row = $("sceneRow"), box = $("sceneTags");
+  if (!row || !box) return;
+  if (!state.img || state.mode !== "cloud") { row.hidden = true; return; }
+  row.hidden = false;
+  box.innerHTML = "";
+  const now = state.place || null;
+  // 还没说过这是哪儿：标题换成问句，提示这一排是可以点一下的
+  const kEl = row.querySelector(".scene-k");
+  if (kEl) kEl.textContent = now ? "这张图" : "这张图是？";
+  PLACES.forEach(function (p) {
+    const b = document.createElement("button");
+    b.className = "scene-tag";
+    b.type = "button";
+    b.textContent = p.zh;
+    b.setAttribute("aria-pressed", now && now.k === p.k ? "true" : "false");
+    b.title = p.en;
+    b.addEventListener("click", function () { pickPlace(p); });
+    box.appendChild(b);
+  });
+  const more = document.createElement("button");
+  more.className = "scene-tag scene-more";
+  more.type = "button";
+  more.textContent = "其他…";
+  more.addEventListener("click", function () {
+    if ($("sceneInput")) return;
+    const inp = document.createElement("input");
+    inp.id = "sceneInput";
+    inp.className = "scene-input";
+    inp.type = "text";
+    inp.maxLength = 24;
+    inp.placeholder = "一句话说这是哪儿，比如「学校食堂的取餐窗口」，回车确认";
+    inp.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") { inp.remove(); return; }
+      if (ev.key !== "Enter") return;
+      const t = inp.value.trim();
+      inp.remove();
+      if (t) pickPlace({ k: "custom", zh: t, en: "" });
+    });
+    row.appendChild(inp);
+    inp.focus();
+  });
+  box.appendChild(more);
+}
+/* 换了个场景：记下来，然后整批重新认。
+   已经答到一半的进度不保留——词的编号会全变，留着只会对不上。 */
+let placeSeq = 0;
+function pickPlace(p){
+  if (!p || !p.zh) return;
+  if (state.place && state.place.zh === p.zh) return;
+  state.place = p;
+  savePlace(p);
+  renderPlaces();
+  if (!state.img || state.mode !== "cloud") return;
+  rerunCloud();
+}
+async function rerunCloud(){
+  if (state.busy || !state.img) return;
+  state.busy = true;
+  try {
+    await cloudRecognize(state.img);
+  } catch (e) {
+    hideOverlay();
+    showNotice("<b>换场景后重新识别没成功。</b>" + esc(String((e && e.message) || e)));
+  } finally {
+    state.busy = false;
+  }
+}
 
 /* ---------- 3. 状态 ---------- */
 /* 鼠标最后停在哪：揭答案的时候拿它当"钉子"的坐标，防止列表高度一变就把框带跑 */
@@ -1080,6 +1218,7 @@ const state = {
   img: null,
   objectUrl: null,
   scene: "objects",        // objects 东西 / actions 动作 / adjectives 形容 / sentence 说一句
+  place: null,             // 这张图是什么场景 {k,zh,en}，上传后问一次，写进两路提示词
   raw: [],
   boxes: [],
   allBoxes: [],            // 一次识别拿到的全套（名词 + 动作 + 形容），切档时本地筛
@@ -1519,8 +1658,8 @@ async function fetchNameText(image, prompt){
 /* 两路并发：场景句 + 名词 / 动作 + 形容。图片只编码一次，两条请求共用 */
 async function cloudNameAll(img){
   const image = imgToDataUrl(img, 1024, 0.82);
-  const pA = fetchNameText(image, PROMPT_NOUN);
-  const pB = fetchNameText(image, PROMPT_VERB_ADJ).catch(function () { return ""; });
+  const pA = fetchNameText(image, placeHead() + PROMPT_NOUN);
+  const pB = fetchNameText(image, placeHead() + PROMPT_VERB_ADJ).catch(function () { return ""; });
   const tA = await pA;
   const tB = await pB;
   const A = parseSceneResp(tA);
@@ -2089,7 +2228,7 @@ function bindSentencePane(){
 function boxesForScene(all, scene){
   const k = (scene === "objects" || scene === "sentence") ? "n"
     : (scene === "actions" ? "v" : "a");
-  return (all || []).filter(function (b) { return (b.kind || "n") === k; });
+  return (all || []).filter(function (b) { return (b.kind || "n") === k && !b.drop; });
 }
 
 function sceneUnit(){ return state.scene === "objects" ? "个词" : (state.scene === "actions" ? "个动作" : (state.scene === "adjectives" ? "个形容" : "个词")); }
@@ -2244,6 +2383,7 @@ function setMode(mode, silent, noSave){
     }
   });
   renderSteps();
+  renderPlaces();
   if (!silent && state.img) handleSource("image", state.img, state.photoName);
 }
 
@@ -2505,6 +2645,125 @@ function mobileReveal(){
 }
 
 /* ---------- 9. 主流程 ---------- */
+/* 动作和形容这一路的自查。
+   这一路和名词那一路是同时跑的、彼此看不见，所以「arranging the tray」里的 tray
+   可能是模型照着「这种摊位该有的样子」编的，框也会飘到旁边那个人身上。
+   回来之后拿名词那一路的结果对一遍：
+   - 动作的框中心必须落在某个已确认的东西里。落在谁身上，就是谁在动，agent 直接用它覆盖模型猜的。
+   - 形容的框也得跟某个东西有实质重叠；但台面、地面、墙面这种本来就占一大片的不追究。
+   对不上的整条丢掉——宁可少一条，也不要让一个指不出位置的词占掉一个编号。 */
+function auditVerbsAdj(all){
+  const ns = (all || []).filter(function (b) { return b.kind === "n" && b.box; });
+  if (ns.length < 3) return;      // 名词太少，说明这张图本身没认明白，这时候拿它对账只会误伤
+  const pick = function (bb, grow) {
+    const cx = (bb.xmin + bb.xmax) / 2, cy = (bb.ymin + bb.ymax) / 2;
+    let best = null, bestA = 1e9;
+    ns.forEach(function (n) {
+      if (cx < n.box.xmin - grow || cx > n.box.xmax + grow) return;
+      if (cy < n.box.ymin - grow || cy > n.box.ymax + grow) return;
+      const a = (n.box.xmax - n.box.xmin) * (n.box.ymax - n.box.ymin);
+      if (a < bestA) { bestA = a; best = n; }
+    });
+    return best;
+  };
+  (all || []).forEach(function (b) {
+    if (b.kind !== "v" && b.kind !== "a") return;
+    if (!b.box) return;
+    const area = (b.box.xmax - b.box.xmin) * (b.box.ymax - b.box.ymin);
+    let hit = pick(b.box, 4);
+    /* 中心点落在两框之间的缝里也不算错——手在托盘边上、框住的是手和托盘的交界处。
+       所以再看一眼：这个框和某个东西有没有一半以上是重叠的。 */
+    if (!hit) hit = pick(b.box, Math.max(3, Math.sqrt(area) * 0.12));
+    if (b.kind === "v") {
+      if (!hit) { b.drop = true; return; }
+      b.agentWord = hit.word;
+    } else {
+      if (area > 1200) return;      // 一整片台面、一整面墙：它本来就是一片，不算飘
+      if (!hit) { b.drop = true; return; }
+    }
+  });
+}
+
+/* 云端识别的全部动作，抽成函数是因为「换场景」要把这一整套重跑一遍。
+   回来 true 表示成功上屏；false 表示这条路失败了，调用方自己回退到本机检测。 */
+async function cloudRecognize(img, urlHint){
+  const url = urlHint || state.objectUrl || "";
+  state.boxes = [];
+  state.allBoxes = [];
+  state.sceneSentence = "";
+  state.spRevealed = false;
+  state.buildParts = [];
+  state.revealed.clear();
+  state.unlocked = 1;
+  state.hoverWord = null;
+  state.focusedWord = null;
+  state.openWord = null;
+  renderPlaces();
+  setOverlay("云端看图", "视觉模型正在看懂这张画面：先想清楚在发生什么，再拆成东西、动作、形容…", 0, true);
+  await new Promise(function (r) { setTimeout(r, 30); });
+  try {
+    // 本机 DETR 只用来校准名词的位置；没加载过就不为这个去下 41MB
+    const detTask = (state.detector
+      ? localCands(url, img).catch(function () { return []; })
+      : Promise.resolve([]));
+    // 两路并发：场景句 + 名词 / 动作 + 形容。两路都带着用户刚说的场景。
+    const full = await cloudNameAll(img);
+    state.sceneSentence = full.scene || "";
+    if (!full.items.length) throw new Error("模型没给出可用的词");
+    let all = buildCloudBoxes(full.items, "n");
+    // 名词不够 10 个就再要一轮（只补名词，动作和形容够说明一张图了）
+    let rounds = 0;
+    const nounCount = function () {
+      return all.filter(function (b) { return b.kind === "n"; }).length;
+    };
+    while (nounCount() < 10 && rounds < 2) {
+      rounds++;
+      const have = all.filter(function (b) { return b.kind === "n"; })
+        .map(function (b) { return b.word; }).join(", ");
+      const extra = await cloudName(img,
+        placeHead() + CLOUD_PROMPT + "上一轮已经列了这些：" + have +
+        "。这次请只列画面里还没提到的其他物体，至少 6 个，不要重复上面的，格式同上，只输出 JSON 数组。"
+      ).catch(function () { return []; });
+      if (!extra.length) break;
+      all = all.concat(buildCloudBoxes(extra, "n"));
+    }
+    if (!all.length) throw new Error("解析不出词名");
+    // 两轮各自去过重，合到一起还要再收一遍：同一辆电动车别占两个编号
+    all = mergeDupes(all);
+    const locals = await detTask;
+    // 本机校准只认名词，短语拿去比对会张冠李戴
+    snapToLocal(all.filter(function (b) { return b.kind === "n"; }), locals);
+    // 动作和形容过一遍名词清单，对不上位置的整条丢掉
+    if (auditOn()) auditVerbsAdj(all);
+    let boxes = boxesForScene(all, state.scene);
+    // 这一档这次没东西可标（比如画面里没什么动作），退回东西档，别让人对着空画布
+    if (!boxes.length && state.scene !== "objects") {
+      state.scene = "objects";
+      boxes = boxesForScene(all, "objects");
+      renderSteps();
+    }
+    hideOverlay();
+    applyCloud(boxes, all);
+    mobileReveal();
+    capLeft.innerHTML = "Specimen —　<b>" + stamp() + "</b>　·　" + all.length + " 个候选" +
+      (locals.length ? "　·　本机校准 " + locals.length : "");
+    // 框先照原样画出来，再在后台单独问一次坐标；回来只挪框，不重排词条
+    refineBoxesAsync(img, all);
+    return true;
+  } catch (err) {
+    hideOverlay();
+    if (location.search.indexOf("probe") >= 0) {
+      document.title = "ERR " + String((err && err.message) || err);
+    }
+    setMode("local", true, true);
+    showNotice("<b>云端这一步没成功，先用本机检测顶上。</b>原因：" + esc(String((err && err.message) || err)) +
+      "。<br>云端模式要先双击目录里的「启动.bat」把本地代理开起来，再打开它给的网址。");
+    return false;
+  }
+}
+/* 自查默认开；?audit=0 可以关掉看原始结果，方便判断是不是这条规则误伤了 */
+function auditOn(){ return new URLSearchParams(location.search).get("audit") !== "0"; }
+
 async function handleSource(kind, payload, name){
   if (state.busy) return;
   hideNotice();
@@ -2534,6 +2793,8 @@ async function handleSource(kind, payload, name){
     }
     state.img = img;
     state.photoName = name || "photo";
+    // 上次说的是什么场景直接沿用：同类图多半是同一个地方，不必每次都点
+    if (!state.place) state.place = loadPlace();
 
     dropzone.hidden = true;
     canvas.hidden = false;
@@ -2549,64 +2810,8 @@ async function handleSource(kind, payload, name){
     fitPhotoSize();
 
     if (state.mode === "cloud") {
-      setOverlay("云端看图", "视觉模型正在看懂这张画面：先想清楚在发生什么，再拆成东西、动作、形容…", 0, true);
-      await new Promise(function (r) { setTimeout(r, 30); });
-      try {
-        // 本机 DETR 只用来校准名词的位置；没加载过就不为这个去下 41MB
-        const detTask = (state.detector
-          ? localCands(url, img).catch(function () { return []; })
-          : Promise.resolve([]));
-        // 两路并发：场景句 + 名词 / 动作 + 形容
-        const full = await cloudNameAll(img);
-        state.sceneSentence = full.scene || "";
-        if (!full.items.length) throw new Error("模型没给出可用的词");
-        let all = buildCloudBoxes(full.items, "n");
-        // 名词不够 10 个就再要一轮（只补名词，动作和形容够说明一张图了）
-        let rounds = 0;
-        const nounCount = function () {
-          return all.filter(function (b) { return b.kind === "n"; }).length;
-        };
-        while (nounCount() < 10 && rounds < 2) {
-          rounds++;
-          const have = all.filter(function (b) { return b.kind === "n"; })
-            .map(function (b) { return b.word; }).join(", ");
-          const extra = await cloudName(img,
-            CLOUD_PROMPT + "上一轮已经列了这些：" + have +
-            "。这次请只列画面里还没提到的其他物体，至少 6 个，不要重复上面的，格式同上，只输出 JSON 数组。"
-          ).catch(function () { return []; });
-          if (!extra.length) break;
-          all = all.concat(buildCloudBoxes(extra, "n"));
-        }
-        if (!all.length) throw new Error("解析不出词名");
-        // 两轮各自去过重，合到一起还要再收一遍：同一辆电动车别占两个编号
-        all = mergeDupes(all);
-        const locals = await detTask;
-        // 本机校准只认名词，短语拿去比对会张冠李戴
-        snapToLocal(all.filter(function (b) { return b.kind === "n"; }), locals);
-        let boxes = boxesForScene(all, state.scene);
-        // 这一档这次没东西可标（比如画面里没什么动作），退回东西档，别让人对着空画布
-        if (!boxes.length && state.scene !== "objects") {
-          state.scene = "objects";
-          boxes = boxesForScene(all, "objects");
-          renderSteps();
-        }
-        hideOverlay();
-        applyCloud(boxes, all);
-        mobileReveal();
-        capLeft.innerHTML = "Specimen —　<b>" + stamp() + "</b>　·　" + all.length + " 个候选" +
-          (locals.length ? "　·　本机校准 " + locals.length : "");
-        // 框先照原样画出来，再在后台单独问一次坐标；回来只挪框，不重排词条
-        refineBoxesAsync(img, all);
-        return;
-      } catch (err) {
-        hideOverlay();
-        if (location.search.indexOf("probe") >= 0) {
-          document.title = "ERR " + String((err && err.message) || err);
-        }
-        setMode("local", true, true);
-        showNotice("<b>云端这一步没成功，先用本机检测顶上。</b>原因：" + esc(String((err && err.message) || err)) +
-          "。<br>云端模式要先双击目录里的「启动.bat」把本地代理开起来，再打开它给的网址。");
-      }
+      const ok = await cloudRecognize(img, url);
+      if (ok) return;
     }
 
     let detector;
@@ -4665,6 +4870,7 @@ $("btnReset").addEventListener("click", function () {
   entriesEl.innerHTML = "";
   emptyLex.style.display = "block";
   $("tapRow").hidden = true;
+  $("sceneRow").hidden = true;
   lexTotal.innerHTML = '0<small>entries</small>';
   capLeft.textContent = "Specimen —　等待影像";
   capRight.innerHTML = '0 个物体<i class="dot"></i>0 个词';
@@ -4674,6 +4880,14 @@ ovClose.addEventListener("click", function () { hideOverlay(); });
 
 /* ---------- 14. 启动 ---------- */
 loadSaved();
+state.place = loadPlace();
+/* ?place=stall 直接指定场景，用来对比「有没有这句话」的差别 */
+(function () {
+  const pq = new URLSearchParams(location.search).get("place");
+  if (!pq) return;
+  const hit = PLACES.filter(function (p) { return p.k === pq; })[0];
+  state.place = hit || { k: "custom", zh: pq, en: "" };
+})();
 renderEntries();
 renderSteps();
 
