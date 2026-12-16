@@ -617,9 +617,12 @@ body.is-sentence #quizBar{display:none!important}
       <span class="tick bl"></span><span class="tick br"></span>
 
       <div class="dropzone" id="dropzone">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="square">
-          <path d="M3 7.5h4l1.6-2h6.8l1.6 2h4v12H3z"></path>
-          <circle cx="12" cy="13" r="3.6"></circle>
+        <svg class="glyph" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="square" aria-hidden="true">
+          <path d="M7 16h8l3-4h12l3 4h8v22H7z"></path>
+          <circle cx="24" cy="26" r="8"></circle>
+          <circle cx="24" cy="26" r="4.2" stroke-dasharray="1 2"></circle>
+          <path d="M36 9l1.2 3.2L40 13l-2.8 1-1.2 3-1-3-3-1 3-1z" stroke="var(--accent)" stroke-linejoin="round"></path>
+          <path d="M9 8h5M11.5 5.5v5"></path>
         </svg>
         <div class="dz-eyebrow">Step 01 — Capture</div>
         <div class="dz-title">拍一张，或者把照片拖进来
@@ -814,6 +817,104 @@ body.is-sentence #quizBar{display:none!important}
       </div>
     </div>
 </div>
+<style>
+/* ===== Lens Lexicon: tactile specimen-book refinement ===== */
+:root{
+  --sage:#52685B;
+  --sage-wash:rgba(82,104,91,.09);
+  --paper-edge:#D4D0C4;
+  --warm-highlight:#FBF8EF;
+}
+::selection{background:rgba(168,51,31,.2);color:var(--ink)}
+html{scrollbar-color:var(--ink-3) var(--paper)}
+button,input{caret-color:var(--accent)}
+.masthead{position:relative;border-bottom-color:var(--rule-strong)}
+.masthead::after{content:"";position:absolute;bottom:-2px;left:36px;width:74px;height:3px;background:var(--accent)}
+.brand-mark{position:relative;width:9px;height:9px;transform:rotate(45deg);transition:transform .28s cubic-bezier(.16,1,.3,1),border-radius .2s}
+.brand:hover .brand-mark{transform:rotate(135deg) scale(.88);border-radius:50%}
+.brand-line{transition:color .2s ease}
+.brand:hover .brand-line{color:var(--ink)}
+.layout{background-color:#F8F5EC;background-image:radial-gradient(rgba(25,26,22,.035) .55px,transparent .55px);background-size:17px 17px;
+  border-color:rgba(25,26,22,.5);box-shadow:0 28px 52px -38px rgba(25,26,22,.58),0 1px 0 rgba(255,255,255,.8) inset,0 -1px 0 var(--paper-edge) inset}
+.stage-col{background:rgba(230,228,219,.13)}
+.frame{transition:box-shadow .28s ease,border-color .22s ease,transform .28s cubic-bezier(.16,1,.3,1)}
+.frame.is-empty{background-color:#292B22;background-image:radial-gradient(rgba(245,242,233,.1) .65px,transparent .65px);background-size:17px 17px;
+  box-shadow:0 22px 38px -28px rgba(0,0,0,.72),0 0 0 5px rgba(245,242,233,.48),0 0 0 6px rgba(25,26,22,.12)}
+.frame.is-empty .dropzone{min-height:390px;position:relative;isolation:isolate}
+.frame.is-empty .dropzone::before{content:"";position:absolute;inset:14px;border:1px dashed rgba(245,242,233,.14);pointer-events:none;z-index:-1}
+.frame.is-empty .glyph{width:43px;height:43px;opacity:.84;transition:transform .35s cubic-bezier(.16,1,.3,1),opacity .2s ease}
+.frame.is-empty:hover{border-color:rgba(245,242,233,.72);box-shadow:0 25px 44px -28px rgba(0,0,0,.72),0 0 0 5px rgba(245,242,233,.58),0 0 0 6px rgba(25,26,22,.12)}
+.frame.is-empty:hover .glyph{transform:translateY(-3px) rotate(-3deg);opacity:1}
+.dz-title{font-size:20px;letter-spacing:.06em}
+.dz-title span{color:rgba(245,242,233,.72)}
+.dz-eyebrow{color:#C6AA89;letter-spacing:.22em}
+.dz-note{color:rgba(245,242,233,.58)}
+.dz-actions .btn{min-height:42px;justify-content:center;transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.dz-actions .btn:hover{transform:translateY(-2px);box-shadow:0 7px 14px -10px rgba(0,0,0,.9)}
+.dz-actions .btn:active,.btn:active,.tb-btn:active,.qb-btn:active,.sp-btn:active{transform:translateY(1px)}
+.dz-sample{transition:color .18s ease,border-color .18s ease,letter-spacing .18s ease}
+.dz-sample:hover{letter-spacing:.13em}
+.lex-col{scrollbar-color:rgba(84,85,75,.45) transparent;scrollbar-width:thin}
+.lex-head{position:relative;border-bottom-width:1px;padding-bottom:14px}
+.lex-head::after{content:"";position:absolute;left:0;bottom:-2px;width:68px;height:3px;background:var(--accent);transform:scaleX(.56);transform-origin:left;transition:transform .24s cubic-bezier(.16,1,.3,1)}
+.lex-head:hover::after{transform:scaleX(1)}
+.lex-title{color:var(--sage)}
+.lex-total{font-variant-numeric:lining-nums tabular-nums;transition:color .18s ease,transform .2s ease}
+.lex-head:hover .lex-total{color:var(--accent);transform:translateY(-1px)}
+.filter-btn{position:relative;transition:color .18s ease,border-color .18s ease}
+.filter-btn:hover{color:var(--accent)}
+.filter-btn.on{font-weight:500}
+.entry{position:relative;transition:background .2s ease,transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s ease}
+.entry:hover,.entry.hot{background:var(--warm-highlight);box-shadow:0 5px 16px -15px rgba(25,26,22,.7);transform:translateX(3px)}
+.entry .idx{transition:transform .2s ease,color .2s ease}
+.entry:hover .idx,.entry.hot .idx{transform:translateX(1px);color:var(--sage)}
+.word{position:relative;transition:color .18s ease,letter-spacing .2s ease}
+.word:not(.static)::after{content:"";position:absolute;left:0;right:100%;bottom:-2px;height:1px;background:var(--accent);transition:right .22s cubic-bezier(.16,1,.3,1)}
+.word:not(.static):hover{letter-spacing:.01em}
+.word:not(.static):hover::after{right:0}
+.icon-btn{transition:color .18s ease,border-color .18s ease,transform .2s cubic-bezier(.16,1,.3,1)}
+.icon-btn:hover{transform:rotate(-8deg) scale(1.08);color:var(--accent);border-color:rgba(168,51,31,.25)}
+.icon-btn.saved{transform:scale(1.06)}
+.step{position:relative;overflow:hidden;transition:background .18s ease,border-color .18s ease,transform .18s ease,opacity .18s ease}
+.step:not(.locked):hover{transform:translateY(-2px);background:rgba(245,242,233,.62)}
+.step.on{background:rgba(245,242,233,.7);box-shadow:0 5px 13px -12px rgba(25,26,22,.65)}
+.step.on::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:2px;background:var(--accent);transform-origin:left;animation:stepInk .34s cubic-bezier(.16,1,.3,1) both}
+@keyframes stepInk{from{transform:scaleX(.12);opacity:.5}to{transform:scaleX(1);opacity:1}}
+.step.done{border-color:rgba(82,104,91,.42);background:var(--sage-wash)}
+.step.done i,.step.done em{color:var(--sage)}
+.step.locked{filter:saturate(.55)}
+.step-line{position:relative}
+.step-line::after{content:"";position:absolute;inset:0;background:var(--sage);transform:scaleX(0);transform-origin:left;transition:transform .25s ease}
+.step:has(+ .step-line + .step.on) + .step-line::after{transform:scaleX(1)}
+.tb-btn,.qb-btn,.qcheck,.sp-btn,.sp-chip,.sp-piece,.tap-toggle,.pill,.filter-btn,.follow,.wp-btn,.qpeek,.icon-btn{transition-property:color,background,border-color,box-shadow,transform,opacity;transition-duration:.18s;transition-timing-function:ease}
+.tb-btn:hover,.qb-btn:hover,.qcheck:hover,.sp-btn:hover,.sp-chip:hover,.sp-piece:hover{background:var(--warm-highlight);box-shadow:0 4px 10px -9px rgba(25,26,22,.75);transform:translateY(-1px)}
+.tb-btn[aria-expanded=true]{background:var(--ink);color:var(--paper-2)}
+.switch .track{border-radius:999px}
+.switch .track::after{border-radius:50%}
+.switch input:checked + .track{background:rgba(82,104,91,.14);border-color:var(--sage)}
+.switch input:checked + .track::after{background:var(--sage)}
+.quizbar{background:rgba(168,51,31,.055)}
+.qin:focus,.qb-type input:focus{box-shadow:0 2px 0 rgba(168,51,31,.12)}
+.sp-slot:focus-within,.sp-slot:not(:has(.sp-ph)){border-color:var(--sage);background:rgba(82,104,91,.055)}
+.sp-piece:active,.sp-chip:active{transform:translateY(1px)}
+.toast{border-left-width:2px;transition:opacity .2s ease,transform .2s cubic-bezier(.16,1,.3,1)}
+.toast{border-left:0;border-bottom:2px solid var(--accent)}
+.notice{background:rgba(245,242,233,.82)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;box-shadow:0 0 0 4px rgba(168,51,31,.12)}
+@media (hover:none){
+  .entry:hover,.entry.hot{transform:none;box-shadow:none}
+  .frame.is-empty:hover{box-shadow:0 22px 38px -28px rgba(0,0,0,.72),0 0 0 5px rgba(245,242,233,.48),0 0 0 6px rgba(25,26,22,.12)}
+  .frame.is-empty:hover .glyph{transform:none}
+}
+@media (min-width:821px) and (max-width:1080px){
+  .frame.is-empty{width:min(620px,calc((100vh - 250px) * 1.333))}
+  .frame.is-empty .dropzone{min-height:min(390px,calc(100vh - 300px))}
+}
+@media (prefers-reduced-motion:reduce){
+  .brand-mark,.frame,.glyph,.dz-actions .btn,.entry,.entry .idx,.word,.icon-btn,.step,.step-line::after,.filter-btn,.tb-btn,.qb-btn,.qcheck,.sp-btn,.sp-chip,.sp-piece{transition-duration:.01ms!important}
+  .step.on::after{animation:none}
+}
+</style>
 <script>
 /* ==========================================================================
    镜头词条 · LENS LEXICON
@@ -2941,6 +3042,11 @@ function draw(){
   }
 
   if (!state.boxes.length) { drawPending(); return; }
+  if (/[?&]pdbg=1/.test(location.search)) {
+    ctx.save(); ctx.fillStyle = "#A8331F"; ctx.font = "600 20px monospace";
+    ctx.fillText("focus=" + state.focusedWord + " quiz=" + state.quiz + " hover=" + state.hoverWord, 8, 26);
+    ctx.restore();
+  }
 
   // 手机上画面只有 350px 宽，12 个文字标签会把图糊满：改用编号圆点，词放在下面列表
   const dense = !state.exporting && canvas.clientWidth > 0 && canvas.clientWidth < 520;
@@ -3082,10 +3188,11 @@ function draw(){
         }
       }
       // 编号被推开过：一条细线接回物体真正的位置，下面点一个小红点
+      // 正在输入的那一条把线换成朱红加粗——眼睛顺着线过去，就知道这个编号压着的是哪个东西
       if (Math.hypot(ax - ax0, ay - ay0) > 1.5) {
         ctx.save();
-        ctx.strokeStyle = "rgba(20,20,17,.55)";
-        ctx.lineWidth = Math.max(1, dotR * 0.085);
+        ctx.strokeStyle = isHot ? "rgba(168,51,31,.95)" : "rgba(20,20,17,.55)";
+        ctx.lineWidth = isHot ? Math.max(1.8, dotR * 0.16) : Math.max(1, dotR * 0.085);
         ctx.beginPath();
         ctx.moveTo(ax0, ay0); ctx.lineTo(ax, ay);
         ctx.stroke();
@@ -3102,7 +3209,9 @@ function draw(){
       // 对着看就知道哪个点指的是哪个东西。不挤的保持原来的墨色。
       const bePair = bearingOf(b);
       const pairCol = pairColorOf(bePair);
-      ctx.fillStyle = pairCol ? pairCol : (isHot ? "#A8331F" : "rgba(20,20,17,.92)");
+      // 正在输入的这一条：底色稍微压透一点（底下物体的轮廓能透出来），
+      // 外面再套呼吸光圈，十来个编号里一眼认得出"我现在答的是哪一个"。
+      ctx.fillStyle = isHot ? "rgba(168,51,31,.8)" : (pairCol ? pairCol : "rgba(20,20,17,.92)");
       ctx.fill();
       ctx.lineWidth = Math.max(1.5, dotR * (isHot ? 0.3 : 0.22));
       ctx.strokeStyle = "rgba(255,255,255,.95)";
@@ -3116,6 +3225,29 @@ function draw(){
       ctx.fillText(num, ax, ay + 0.5);
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
+      // 正在输入的那一条：编号外面一圈一圈散开的红光，1.5 秒一轮（两圈错开半拍）。
+      // 不是为了花哨——打字的时候眼睛在右边，根本懒得回头数编号；
+      // 哪儿在闪，哪儿就是正在答的那个东西。
+      if (quizDots && state.focusedWord === b.word) {
+        const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        const T = 1500;
+        ctx.save();
+        for (let wv = 0; wv < 2; wv++) {
+          const pp = ((nowMs + wv * T / 2) % T) / T;
+          ctx.beginPath();
+          ctx.arc(ax, ay, dotR * (1.4 + pp * 1.05), 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(168,51,31," + ((1 - pp) * 0.78).toFixed(3) + ")";
+          ctx.lineWidth = Math.max(2, dotR * 0.26 * (1 - pp * 0.5));
+          ctx.stroke();
+        }
+        // 再套一道常亮的细环：不管呼吸走到哪一拍，这个点都比别的点显眼
+        ctx.beginPath();
+        ctx.arc(ax, ay, dotR * 1.3, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(168,51,31,.72)";
+        ctx.lineWidth = Math.max(2, dotR * 0.13);
+        ctx.stroke();
+        ctx.restore();
+      }
       state.chips.push({ b: b, x: ax - dotR * 1.7, y: ay - dotR * 1.7, w: dotR * 3.4, h: dotR * 3.4 });
       // 占位用的小一圈：标签可以贴得很近，只要不盖住那个数字就行
       dotRects.push({ x: ax - dotR * 1.35, y: ay - dotR * 1.35, w: dotR * 2.7, h: dotR * 2.7, ax: ax, ay: ay });
@@ -3735,6 +3867,24 @@ try {
       else if (hh > 120) clearInterval(tmHover);
     }, 400);
   }
+  // ?focus=word：假装光标停在这一条的输入框里（自己截图用）。呼吸光圈就是靠它测的
+  const autoFocus = new URLSearchParams(location.search).get("focus");
+  if (autoFocus) {
+    let ff = 0;
+    const tmFocus = setInterval(function () {
+      ff++;
+      const hit = (state.boxes || []).filter(function (b) {
+        return b.word === autoFocus || b.label === autoFocus;
+      })[0];
+      if (hit) {
+        state.focusedWord = hit.word;
+        startPulse();
+        // 识别完还有一串善后重绘（揭晓、解锁、提示），可能顺手把焦点清掉。
+        // 截图要的是"稳定停在某个词上"，所以多盯十来秒，被清了就重新按上。
+        if (ff > 40) clearInterval(tmFocus);
+      } else if (ff > 120) clearInterval(tmFocus);
+    }, 400);
+  }
   // ?try=word：识别完自动替你打一次字（自己测试用，别写进说明书）
   const autoTry = new URLSearchParams(location.search).get("try");
   if (autoTry) {
@@ -4175,6 +4325,32 @@ entriesEl.addEventListener("keydown", function (e) {
     if (e.key === "Enter") { e.preventDefault(); submitRow(e.target, false); }
   }
 });
+/* 光标停在输入框里时，左边那个编号要呼吸闪烁——所以需要一个小小的重绘循环。
+   只在"确实在打字"的时候跑，一离开输入框立刻停，不输入的时候一帧都不多画。 */
+var _pulseRAF = 0, _pulseN = 0, _pulseCost = 0;
+function pulseLoop() {
+  _pulseRAF = 0;
+  if (!state.quiz || !state.focusedWord || !state.img) return;   // 没人盯着，收工
+  _pulseN++;
+  // 一次全量重绘要多久，就决定多久画一帧：正常的机器约 30 帧/秒，
+  // 慢机器自动降到 15 帧——不能为了一个光圈把打字拖卡。
+  var step = _pulseCost > 9 ? 4 : 2;
+  if (_pulseN % step === 0) {
+    var t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    try { draw(); } catch (err) {}
+    var t1 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    _pulseCost = _pulseCost * 0.7 + (t1 - t0) * 0.3;
+  }
+  _pulseRAF = requestAnimationFrame(pulseLoop);
+}
+function startPulse() {
+  if (_pulseRAF) return;
+  _pulseN = 0; _pulseCost = 0;
+  _pulseRAF = requestAnimationFrame(pulseLoop);
+}
+function stopPulse() {
+  if (_pulseRAF) { cancelAnimationFrame(_pulseRAF); _pulseRAF = 0; }
+}
 /* 光标停在哪一格的输入框里，左边就亮着那一块的框——不用回头找编号 */
 entriesEl.addEventListener("focusin", function (e) {
   const q = e.target.closest ? e.target.closest(".qin") : null;
@@ -4182,6 +4358,7 @@ entriesEl.addEventListener("focusin", function (e) {
   state.pin = null;             // 人主动把光标放进来了，钉子就撤
   state.focusedWord = q.dataset.q;
   draw();
+  startPulse();
   Array.prototype.forEach.call(entriesEl.children, function (el) {
     el.classList.toggle("hot", el.dataset.word === state.focusedWord);
   });
@@ -4190,6 +4367,7 @@ entriesEl.addEventListener("focusout", function (e) {
   const q = e.target.closest ? e.target.closest(".qin") : null;
   if (!q) return;
   if (state.focusedWord === q.dataset.q) state.focusedWord = null;
+  stopPulse();
   draw();
 });
 entriesEl.addEventListener("click", function (e) {
