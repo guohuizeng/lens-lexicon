@@ -4748,11 +4748,12 @@ $("cloudState").addEventListener("click", async function () {
   capLeft.innerHTML = state.mode === "cloud"
     ? "Specimen —　等待影像　·　云端命名"
     : "Specimen —　等待影像　·　本机检测";
-  // ?quiz=1：强制打开自测（自己测试用，避免被上次存的开关状态干扰）
-  if (new URLSearchParams(location.search).get("quiz") === "1") {
-    state.quiz = true;
+  // ?quiz=1：强制打开自测；?quiz=0：强制关掉自测（自己测试用，避免被上次存的开关状态干扰）
+  const quizParam = new URLSearchParams(location.search).get("quiz");
+  if (quizParam === "1" || quizParam === "0") {
+    state.quiz = quizParam === "1";
     const qb = $("quizMode");
-    if (qb) qb.checked = true;
+    if (qb) qb.checked = state.quiz;
   }
 })();
 
