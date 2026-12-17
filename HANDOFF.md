@@ -546,7 +546,7 @@ c36fb08  修五处：错题入口、追问、词认错了、解锁提示、只�
 
 ### 还没解决的
 
-- 用户还没注册硅基流动 / 百炼，**手上没有可用的 key**，所以「直连 + Qwen2.5-VL 的真实识别质量」**完全没验过** —— 这是现在最大的未知，也是接手后第一件该盯的事
+- ~~用户手上没有可用的 key~~（已于 2026-12-17 晚解决，见第十六节：硅基流动 + `Qwen3-VL-8B` 已跑通，名词 4.1 s、动作 7.2 s）
 - 国内访问 GitHub Pages 慢（5–12 秒）。若他手机实测不可接受，备选是 Cloudflare Pages / Vercel（国内都不稳），真正的解法是国内 CDN + 已备案域名
 - `fetchDictDirect` 只验了 CORS 头，没在页面里真跑过一次释义渲染
 
@@ -576,8 +576,94 @@ c36fb08  修五处：错题入口、追问、词认错了、解锁提示、只�
 
 ## 十五、一句话交接
 
-> 单文件前端，托管在 `https://guohuizeng.github.io/lens-lexicon/`，用户自己填硅基流动/阿里百炼的 key，浏览器直连，没有任何后端。把一张照片变成"编号 + 词条 + 四步自测"。框架和交互已经很细，短板有两个：**框不够准**、**换 Qwen 之后的识别质量还没验过**。改之前先读第十节，那个比代码重要。
+> 单文件前端，托管在 `https://guohuizeng.github.io/lens-lexicon/`，用户自己填硅基流动/阿里百炼的 key，浏览器直连，没有任何后端。把一张照片变成"编号 + 词条 + 四步自测"。框架和交互已经很细，识别质量已经验过（硅基流动 `Qwen3-VL-8B`，名词 4.1 s、动作 7.2 s，书桌图 v 正确给 0 条、菜市场图给出 reaching for / handing over）。剩下的短板是**框不够紧**（`wooden desk` 这种会框住半张桌子）和**没有真机验证**（iPhone 上的观感、相机调起、安全区都没试过）。改之前先读第十节，那个比代码重要。
 
 ---
 
-*文档生成时间：2026-12-16 ｜ 最后更新：2026-12-17 ｜ 对应 commit `ddc21b8` ｜ 维护者：曾国辉*
+## 十六、换到硅基流动：模型选型实测与动作档定稿（2026-12-17 晚）
+
+### 平台现状
+
+- 用户拿到硅基流动 key（`pk-` 前缀，不是 `sk-`，实测可调通）
+- `GET /v1/models` 返回 91 个模型
+- **`Qwen/Qwen2.5-VL-72B-Instruct` 已从列表消失** —— 代码里原先写死的那个模型早就下线了
+- 当前可用视觉模型：`Qwen/Qwen3-VL-32B-Instruct`、`Qwen/Qwen3-VL-30B-A3B-Instruct`、`Qwen/Qwen3-VL-8B-Instruct`、`Qwen/Qwen3-Omni-30B-A3B-Instruct`、`PaddlePaddle/PaddleOCR-VL-1.5`（OCR 专用）
+- 硅基流动 `Access-Control-Allow-Origin: *`，浏览器可直连
+- 送 16 元代金券，**需实名认证才到账**；余额为负时代金券冻结
+
+### 关键结论：32B 输给 8B
+
+同一个 prompt（10–12 条、贴边外框、0–1000 坐标），同一张书桌图：
+
+| 模型 | 耗时 | 条数 | 质量 |
+|---|---|---|---|
+| `Qwen3-VL-32B-Instruct` | **87.8 s** | **60+** | 严重跑飞：`corner` `light` `shadow` `side` `top` `object` `item` `image` `photo` 全来了，completion 打满 2000 token |
+| `Qwen3-VL-8B-Instruct` | **7.2 s** | **10** | 全部是真东西：laptop / desk / chair / plant / book / cup / bottle / phone / keyboard / window |
+
+32B 的框和 8B 前 10 条几乎一致（定位能力不是问题），**问题在指令服从**：它把"列出物体"理解成"描述这张图里一切名词"。参数量大不等于听话。
+
+**结论：`PROVIDERS.silicon.model` 定为 `Qwen/Qwen3-VL-8B-Instruct`。**
+
+### 动作档：把"活人门槛"写进 prompt
+
+旧版 prompt 在 8B 上同样失败——书桌图没人，它却给了 6 条：
+
+```
+resting on the desk / sitting on the windowsill / placed beside the laptop
+standing on the desk / lying on the desk / placed next to the phone
+```
+
+`agent` 字段全是 laptop / plant / cup / phone。**把"某物在某处"当成动作**，这是视觉模型的通病，不是某一个模型的问题。
+
+新判据（已写入 `PROMPT_VERB_ADJ`）：
+
+1. **两步走**：先明确判断"图里有没有活人在做事"，再输出
+2. **套句式**：把每条 v 套进「___ is ___」——填进去是 laptop / cup / plant / tray，就不是动作，删
+3. **负面清单**：`resting on / sitting on / placed beside / standing on / lying on / hanging on / leaning against` 全部点名禁止
+4. **无人图 v=0**：明确写"图里没有活人，v 就是 0 条，一个都不给，别凑"
+
+实测：
+
+| 图 | v | a |
+|---|---|---|
+| 书桌（没人） | **0 条** | 5 条：wooden desk / open book / stacked books / green plant / glass bottle |
+| 菜市场（有人） | **2 条**：reaching for the pastries、handing over a bag | 2 条：wrapped corn、stacked sweet potatoes |
+
+线上端到端（`https://guohuizeng.github.io/lens-lexicon/`）复验通过，`auditVerbsAdj` 没有误删。
+
+### 名词档：补负面清单
+
+8B 在无约束时同样会输出 `corner / light / shadow / side / object / item`。已在 `PROMPT_NOUN` 里点名禁止，并加了"只给 10–12 条，第 13 条开始一条都不要"。
+
+菜市场图线上结果 14 条：person / tray / sweet potato / corn / bag / apron / hat / mask / hairnet / sign / light / ceiling / window / counter —— `tray` 没被叫成 plate，`hairnet`、`sweet potato` 都对。`light` / `ceiling` / `counter` 是画面里真实存在的东西，算合格。
+
+### 顺手改的一处规则
+
+旧 prompt 写"画面里有五个人，就只写一次 person"，但实测模型会给 3 个不同位置的 person——那其实是**更好的行为**（每个编号对一个人）。已改为："同一样东西重复要合并，但人是例外，三个能分开站的人就标三个。"
+
+### 已知行为（不是 bug，但会让人困惑）
+
+`boxesForScene()` 的档位映射是：
+
+```js
+objects / sentence → kind "n"
+actions            → kind "v"
+adjectives         → kind "a"
+```
+
+所以**"动作"档只放 v，"形容"档只放 a**。当一张图没有任何动作（书桌、静物、空房间），点"动作"会看到 0 条，代码自动跳回"东西"档并提示"这一档在这张图里没找到能标的"（`setScene` 第 2610 行、`cloudRecognize` 第 3009 行两处兜底）。
+
+这是有意设计（别让人对着空画布），但如果觉得"点动作跳回东西"突兀，可以改成"留在动作档，显示一句：这张图里没有人在做事"。
+
+### 手机上怎么用
+
+1. 手机 Safari 打开 `https://guohuizeng.github.io/lens-lexicon/`
+2. 底部「设置」→「模型服务」选 **硅基流动 · 网页直连** → 粘贴自己的 key →「保存」→「测一下」
+3. 返回，点「相册 / 拍照」上传照片
+4. 分享菜单 →「添加到主屏幕」，之后像 App 一样打开
+
+key 只存在手机浏览器本地 `localStorage['lens-lexicon.api.v1']`，不上传、不进仓库。已核验 `git log --all -S"pk-uqpy..."` 无命中。
+
+---
+
+*文档生成时间：2026-12-16 ｜ 最后更新：2026-12-17 晚 ｜ 对应 commit `6548a41` ｜ 维护者：曾国辉*

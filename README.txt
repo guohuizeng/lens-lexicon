@@ -199,8 +199,8 @@
 
 模型
   线上版（GitHub Pages）：由你自己在「设置 → 模型服务」里选
-    · 硅基流动  Qwen/Qwen2.5-VL-72B-Instruct
-    · 阿里百炼  qwen-vl-max
+    · 硅基流动  Qwen/Qwen3-VL-8B-Instruct（2026-12 实测：32B 慢 12 倍还跑飞，8B 反而更听话）
+    · 阿里百炼  qwen3-vl-plus（qwen-vl-max 已下线）
     两家都能被网页直接调用；智谱不行（它不给网页开跨域，填自己的 key 也一样被拦）。
   本地版（启动.bat）：默认 glm-4.5v（智谱），比免费的 glm-4v-flash 准很多；不可用时自动退回 4v-flash。
   想固定用哪个：启动前设环境变量 LL_MODEL，或改 server.py 里的 MODELS。
