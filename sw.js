@@ -1,4 +1,4 @@
-﻿/* 镜头词条 · 离线缓存
+/* 镜头词条 · 离线缓存
  *
  * 为什么要有它：
  *   GitHub Pages 在国内打开首页实测 5–12 秒（275KB，gzip 后 87KB，链路慢）。
@@ -13,7 +13,7 @@
  *   把下面的 VERSION 改一下（v1 → v2 …），浏览器才会认为 sw.js 变了、重新拉一遍 shell。
  */
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'lens-lexicon-' + VERSION;
 
 const SHELL = [

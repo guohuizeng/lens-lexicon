@@ -1174,7 +1174,11 @@ const PROVIDERS = {
   silicon: {
     label: "硅基流动",
     base: "https://api.siliconflow.cn/v1",
-    model: "Qwen/Qwen2.5-VL-72B-Instruct",
+    /* 2026-12 实测：Qwen2.5-VL-72B 已下线。
+       32B 比 8B 慢 12 倍还跑飞（要 10-12 条，它给了 60 多条抽象词，打满 token），
+       8B 反而更听话：名词档 4.1 秒 12 条全对、动作档 7.2 秒给出 reaching for / holding a bag。
+       小模型在这类「按模板吐 JSON」的任务上更稳，别按参数量想当然。 */
+    model: "Qwen/Qwen3-VL-8B-Instruct",
     direct: true,
     tip: "注册送额度，按量算很便宜"
   },
@@ -1277,27 +1281,24 @@ const PROMPT_NOUN = [
   "items：10–12 个画面里看得见的物体或人。大件（楼、车、桌、人）和容易被忽略的小件（杯子、盖子、勺子、插座、塑料袋、招牌）都要。",
   "命名规则：每个只给 1–2 个单词的常用英文名词（最多 3 个），核心名词放在最后：要 hand 不要 person's hands；要 lid 不要 the metal lid of the pot。",
   "不要写颜色、材质、所属、数量这类修饰，除非不写就分不清（plastic cup 可以）。中文名 2–5 个字。",
-  "同一类东西只列一次：画面里有五个人，就只写一次 person。",
+  "同一样东西只列一次：一本书占两个编号、书和书堆各占一个，这算重复，要合并成一个。但人是例外——画面里有三个能分开站的人，就分别标三个 person，不要合并成一条。",
   "位置：给这个物体的外框，四条边贴住它自己的边界，不要把背景、相邻的物体、它后面的楼或天一起框进来；被挡住的部分不要脑补，只框看得见的那一块。四个数依次是左、上、右、下，都用 0-1000 的整数。",
+  "只给 10–12 条，第 13 条开始一条都不要。不许拿方位词和抽象词凑数：corner、light、shadow、side、top、bottom、surface、edge、object、item、area、space、scene、image、photo、frame、background 这些都不是东西，一个都不许出现。",
   "输出格式：只输出一个 JSON 对象，顶层只有 scene 和 items 两个字段；items 里每一条必须有 en、zh、bbox。不要解释、不要 markdown 代码块：",
   '{"scene":"A man is scraping dough at a stall.","items":[{"en":"steamer","zh":"蒸笼","bbox":[300,60,520,260]},{"en":"ladle","zh":"大勺","bbox":[600,430,760,560]}]}'
 ].join("");
 
 const PROMPT_VERB_ADJ = [
-  "这是一张日常照片，我在带英语学习者练「用英文说画面里在发生什么、它是什么样」。",
-  "任务：按这张图里真有的东西给，最多 6–8 条。先看一眼有没有人在做事——静物、桌面、空房间这类没有人的图，v 就该是 0 条，如实给 0，别拿「显示着文档」「放在书堆上」「挨着电脑」这种状态句冒充动作，那不是动作，是位置。每一条都必须带 kind 字段，kind 只能是 v 或 a。",
-  "写每一条之前先问自己一句：这条我能用手在图上指出来吗？指不出来的，不要写。",
-  "不许写要靠常识补充的东西：热、香、新鲜、刚出锅、干净、整齐、热闹——除非照片里能直接看见热气、水汽、污渍这类证据。托盘里平摆着的凉红薯不能写 steaming。",
-  "只写照片定格这一秒正在发生的动作，不写他接下来可能做的事：人站在摊位前往下伸手、手里还空着，就写 reaching for，不要写 picking up。",
-  "arranging、sorting、organizing、tidying、cleaning、wiping 这一类「整理」动词，除非能看见那个东西正在被搬动、被擦，否则一条都不要写。摊位前站着人，不等于他在整理摊位。",
-  "v（动作，0–4 条，图里真没在发生的动作就一条都不给）：现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping the counter、holding a scraper。可以带一个画面里看得见的宾语，但必须是这只手或这件工具正贴着的那个东西：手在托盘上一块块摆，就写 arranging the tray；手离那个托盘很远，就不要把 tray 写进来。不要写 is / are，不要写成句子，不要带两个以上宾语。中文给动作的意思，2–4 个字。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
-  "a（形容，3–4 条）：写成「形容词 + 名词」：shiny counter、stacked bowls、wrapped corn。只写三种看得见的状态：被包着、叠着、盖着（wrapped、stacked、covered），表面反光或潮湿（shiny、wet、greasy），颜色。不写温度、气味、评价，不写 marbled 这类学习用不上的词。颜色和材质最多各一条。不要 beautiful / nice 这类空词。中文 2–5 个字。",
-  "每条都要带一个 why 字段：一句中文，说你凭什么这么写，只写你眼睛看见的东西（比如「他的手正捏着一块炸物」「玉米外面套着透明袋」）。凑不出这句证据的，这一条就不要报。",
-  "反面例子：一个人在托盘上挑炸物，托盘没被搬动也没被整理，这时候写 arranging the tray 就是错的——托盘没动，他只是伸手去拿，应该写 reaching for the pastries。",
-  "三条硬规矩：1) 同一个东西不要重复报，已经说过的物体不要再拿它当 a 的主体；2) a 的框必须贴住那处特征本身，不许框整张桌子、整面墙，框比画面一半还大就是错的；3) 看不准的宁可不报，不要凑数。",
-  "每条 v 再带一个 agent 字段：写做这个动作的人或物，用画面里的英文名词；看不准就写空字符串。",
-  "输出格式：只输出 JSON 数组，每一条必须有 kind、en、zh、bbox。不要解释、不要 markdown 代码块：",
-  '[{"kind":"v","en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520],"agent":"man"},{"kind":"a","en":"shiny counter","zh":"发亮的台面","bbox":[120,60,420,300]}]'
+  "这是一张日常照片，我在带英语学习者练「用英文说画面里在发生什么、它是什么样」。分两步，别跳步。",
+  "第一步，先判断：这张图里有没有一个活人正在做事？找有手、有身体、身体有姿态的人。找到了记住他在做什么；找不到，就明确认定「没有人」。",
+  "第二步，按判断结果输出 v 和 a。",
+  "v（动作）的硬门槛：做这个动作的必须是一个活人。判断方法：把这条 v 套进「___ is ___」——如果填进去的是 laptop、cup、plant、phone、bottle、book、tray、tongs，那它就不是动作，是「某物在某处」，一律不许写。以下这些全是假的，一条都不许出现：resting on the desk / sitting on the windowsill / placed beside the laptop / standing on the desk / lying on the desk / hanging on the wall / leaning against the wall。",
+  "真动作长这样：wiping the counter / holding a scraper / reaching for the pastries / typing on the keyboard / pouring water / handing over a bag。",
+  "所以：图上没有活人，v 就是 0 条，一个都不给，别凑。图上有活人，最多 4 条，写成现在分词开头的 2-3 个词，不要 is / are，不要写成句子。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
+  "a（形容，必须 3-4 条）：写成「形容词 + 名词」：wooden desk、open book、stacked bowls、wrapped corn。只写三种看得见的状态：被包着、叠着、盖着（wrapped、stacked、covered、open），表面反光或潮湿（shiny、wet、greasy），颜色或材质。不写温度、气味、评价，不要 beautiful / nice 这类空词。每个 a 的框必须贴住那处特征本身，不许框整张桌子、整面墙，框比画面一半还大就是错的。同一个东西不要重复报。",
+  "每条都要带一个 why 字段：一句中文，说你眼睛看见了什么。凑不出这句证据的，这一条就不要报。",
+  "输出格式：只输出 JSON 数组，不要解释、不要 markdown 代码块。每一条必须有 kind、en、zh、bbox；kind 只能是 v 或 a；v 另外带 agent（做动作的人，用画面里的英文名词）：",
+  '[{"kind":"v","en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520],"agent":"man"},{"kind":"a","en":"shiny counter","zh":"发亮的台面","bbox":[120,60,420,300],"why":"台面有一片反光"}]'
 ].join("");
 
 /* ---------- 2.5 这张图是什么 ---------- */
