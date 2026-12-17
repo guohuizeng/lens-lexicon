@@ -1096,9 +1096,10 @@ button,input{caret-color:var(--accent)}
    3. 反馈文字也进流，不再 absolute 溢出
    ========================================================================== */
 @media (max-width: 820px){
-  /* 底栏是 position:fixed，占着屏幕最下面一块。
-     body 里如果不预留这块高度，照片下面的答题卡和词条条就会被它整个盖住。 */
-  body{padding-bottom:calc(var(--dock-h,104px) + var(--kb,0px))}
+  /* 底栏是 position:fixed，占着屏幕最下面一块。body 里只给它让位。
+     键盘高度（--kb）不再从这里扣：照片一旦跟着键盘缩，就只剩巴掌大一块，
+     缩到看不清图的时候，这个工具就没有意义了。答题卡改成浮层自己贴上去。 */
+  body{padding-bottom:calc(var(--dock-h,104px))}
 
   /* 答题时把报头收掉：那 39px 给照片比给标题值 */
   body.immerse-on .masthead{display:none}
@@ -1148,12 +1149,25 @@ button,input{caret-color:var(--accent)}
      挤成一行的话三件事都做不好：说不清现在第几个、输入框窄到不敢打、
      按钮小到点不准。所以竖着排：抬头一行、输入一行、按钮一行。 */
   .immerse{
-    flex:0 0 auto;display:none;flex-direction:column;
-    background:var(--paper);
-    border-top:1px solid rgba(25,26,22,.16);
-    padding:9px 12px 11px;gap:7px
+    /* 浮层，不再参与 flex 排版：照片用它自己的整块高度，答题卡盖在上面。
+       键盘弹起来时只把自己抬到键盘上沿（--ibar-b），照片一寸都不缩。
+       抬头那一行是拖动把手，往上拖能把照片下半截露出来。 */
+    position:fixed;left:10px;right:10px;bottom:var(--ibar-b,72px);z-index:30;
+    display:none;flex-direction:column;
+    background:rgba(233,231,223,.975);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    border:1px solid rgba(25,26,22,.15);border-radius:14px;
+    box-shadow:0 16px 38px -22px rgba(0,0,0,.75);
+    padding:9px 12px 11px;gap:7px;
+    transform:translateY(var(--ibar-lift,0px));
+    transition:transform .16s ease,bottom .16s ease
   }
   body.immerse-on .immerse{display:flex}
+  .immerse.dragging{transition:none}
+  .immerse .im-top{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  /* 键盘在，底栏那四档没必要留着占地方（它本来也已经埋在键盘下面） */
+  body.kbd-on .toolbar-dock{display:none}
+  body.kbd-on .lex-col{display:none}
 
   .immerse .im-fb{
     max-height:0;overflow:hidden;text-align:center;
@@ -4217,7 +4231,10 @@ function trackKeyboard(){
        只认稳定值：同一次收放只写一次。 */
     if (Math.abs(kb - last) < 4) return;
     last = kb;
-    document.documentElement.style.setProperty("--kb", kb > 100 ? kb + "px" : "0px");
+    const kbd = kb > 100;
+    document.documentElement.style.setProperty("--kb", kbd ? kb + "px" : "0px");
+    document.body.classList.toggle("kbd-on", kbd);
+    syncIbarBottom();
   }
   function upd(){ if (!raf) raf = requestAnimationFrame(apply); }
   vv.addEventListener("resize", upd);
@@ -4226,12 +4243,21 @@ function trackKeyboard(){
   upd();
 }
 trackKeyboard();
+/* 答题卡贴在谁上面：有键盘就贴键盘上沿，没键盘就贴底栏上沿 */
+function syncIbarBottom(){
+  const root = document.documentElement;
+  const kbd = document.body.classList.contains("kbd-on");
+  const kb = parseInt(getComputedStyle(root).getPropertyValue("--kb"), 10) || 0;
+  const dock = parseInt(getComputedStyle(root).getPropertyValue("--dock-h"), 10) || 104;
+  root.style.setProperty("--ibar-b", (kbd ? kb : dock) + 8 + "px");
+}
 /* 底栏是 fixed 的，高度随屏宽变（窄屏四档会挤成两行），所以量出来写进 --dock-h */
 function syncDock(){
   const d = document.querySelector(".toolbar-dock");
   if (!d) return;
   const h = Math.round(d.getBoundingClientRect().height);
   if (h > 0) document.documentElement.style.setProperty("--dock-h", h + "px");
+  syncIbarBottom();
 }
 function syncImmerse(){
   const bar = $("immerseBar");
@@ -4330,6 +4356,45 @@ function imSubmit(force){
   setTimeout(syncDock, 60);
   window.addEventListener("resize", syncDock);
   window.addEventListener("orientationchange", function(){ setTimeout(syncDock, 250); });
+
+  /* ===== 把答题卡拖上去 =====
+     照片固定占满整块，答题卡浮在它下沿，会盖住下面一部分。
+     想看清被盖住的那块，就抓住抬头那一行往上推——照片不缩、只是让开。
+     双击抬头复位。 */
+  const bar = $("immerseBar");
+  const handle = bar && bar.querySelector(".im-top");
+  if (bar && handle) {
+    let on = false, sy = 0, base = 0;
+    handle.addEventListener("pointerdown", function(e){
+      if (e.target && e.target.closest && e.target.closest("button")) return;
+      on = true; sy = e.clientY; base = state.ibarLift || 0;
+      bar.classList.add("dragging");
+      try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    handle.addEventListener("pointermove", function(e){
+      if (!on) return;
+      let lift = base + (e.clientY - sy);
+      const topLimit = -Math.round(window.innerHeight * 0.5);
+      if (lift > 0) lift = 0;
+      if (lift < topLimit) lift = topLimit;
+      state.ibarLift = Math.round(lift);
+      bar.style.setProperty("--ibar-lift", state.ibarLift + "px");
+    });
+    function dragEnd(){
+      if (!on) return;
+      const moved = Math.abs((state.ibarLift || 0) - base) > 6;
+      on = false;
+      bar.classList.remove("dragging");
+      /* 没拖动、只是轻点抬头那一行 —— 当「放回去」用。
+         双击在 iOS Safari 上会先被当成缩放，靠不住。 */
+      if (!moved && (state.ibarLift || 0) < -20) {
+        state.ibarLift = 0;
+        bar.style.setProperty("--ibar-lift", "0px");
+      }
+    }
+    handle.addEventListener("pointerup", dragEnd);
+    handle.addEventListener("pointercancel", dragEnd);
+  }
 })();
 
 function renderEntries(){
