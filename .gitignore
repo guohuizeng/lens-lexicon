@@ -13,6 +13,9 @@ __pycache__/
 预览-*.jpg
 _t2.jpg
 
+# 手机尺寸截图用的 iframe 外壳（本机调试用，随用随建）
+_shot.html
+
 # 系统垃圾
 thumbs.db
 .DS_Store

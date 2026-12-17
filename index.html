@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#E6E4DB">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -238,6 +238,12 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
 .pill.bad{color:var(--accent);border-color:var(--accent)}
 .lan-hint{margin-top:7px;font-size:10px;letter-spacing:.02em;color:var(--ink-2)}
 .lan-hint b{color:var(--accent);font-family:"IBM Plex Mono",Consolas,monospace;font-weight:500}
+/* 空态里直接把手机地址摆出来，点一下复制 */
+.dz-lan{margin-top:9px;font-family:"IBM Plex Mono",Consolas,monospace;font-size:11px;
+  letter-spacing:.03em;color:var(--ink-2);cursor:pointer;padding-bottom:2px;
+  border-bottom:1px dashed var(--rule-strong)}
+.dz-lan b{color:var(--accent);font-weight:500;letter-spacing:.02em}
+.dz-lan:hover{color:var(--accent);border-color:var(--accent)}
 .tap-row{display:flex;align-items:center;gap:10px;padding:12px 0 0;flex-wrap:wrap}
 .tap-toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
   font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;
@@ -449,68 +455,81 @@ body.is-sentence #quizBar{display:none!important}
    ========================================================================== */
 .mbar{display:none}
 
+/* ===== 手机端（≤820px）：整页不滚，照片钉在上面，词条区自己滚 =====
+   这么排的理由：答题时必须同时看见图和编号。上下堆成一条长页面去滚，
+   看词的时候看不见图、看图的时候看不见词，等于把"对着编号说出这个词"这件事断了。 */
 @media (max-width: 820px){
-  body{padding:0 0 env(safe-area-inset-bottom)}
-  .masthead{padding:calc(12px + env(safe-area-inset-top)) 14px 10px;align-items:center;gap:10px;
-    position:sticky;top:0;z-index:40;background:rgba(230,228,219,.94);backdrop-filter:blur(8px)}
+  html,body{height:100%;max-width:100%;overflow-x:hidden}
+  body{display:flex;flex-direction:column;overflow:hidden;padding:0;overscroll-behavior:none}
+  .masthead{flex:0 0 auto;position:static;padding:calc(9px + env(safe-area-inset-top)) 14px 9px;
+    align-items:center;gap:10px;background:none;backdrop-filter:none;border-bottom:1px solid var(--rule)}
   .masthead .mast-meta{display:none}
-  .brand{gap:3px}
-  .brand-line{font-size:9px;letter-spacing:.14em}
-  .masthead h1{font-size:19px;line-height:1.2}
+  .masthead::after{display:none}
+  .brand-line{display:none}
+  .masthead h1{font-size:17px;line-height:1.2}
   .masthead h1 em{display:none}
 
-  .layout{display:block}
-
-  /* 照片卡片 */
-  .stage-col{padding:10px 12px 0}
-  .frame{border-radius:16px;border-color:rgba(25,26,22,.28)}
+  .layout{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;
+    width:100%;max-width:100%;height:auto;margin:0;border:0;box-shadow:none;
+    background:none;overflow:hidden}
+  .stage-col{flex:0 0 auto;padding:8px 10px 6px;background:var(--paper);
+    display:flex;justify-content:center;align-items:center;width:100%;min-width:0;max-width:100%}
+  .frame{border-radius:12px;border-color:rgba(25,26,22,.18);
+    box-shadow:0 10px 24px -20px rgba(0,0,0,.7);width:fit-content;max-width:100%}
   .frame .tick{display:none}
-  .dropzone{padding:30px 16px 26px}
-  .dropzone .glyph{width:38px;height:38px;margin-bottom:12px}
-  .dz-eyebrow{font-size:9px}
-  .dz-title{font-size:15px;line-height:1.5}
-  .dz-title span{font-size:12px;line-height:1.55;margin-top:6px}
-  .dz-actions{flex-direction:column;gap:9px;width:100%;margin-top:16px}
-  .dz-actions .btn{width:100%;justify-content:center;padding:15px 12px;font-size:12px}
-  .dz-note{font-size:10px;margin-top:10px}
-  .dz-sample{font-size:10.5px}
+  #canvas{max-height:44dvh;max-width:100%;width:auto;height:auto}
 
-  /* 提示条 + 捕获信息 */
-  .tap-row{padding:10px 2px 0;gap:8px}
-  .tap-note{font-size:9.5px;line-height:1.5;flex:1 1 100%}
-  .tap-toggle{font-size:9.5px;padding:4px 10px 4px 6px}
-  .caption{font-size:9.5px;padding:8px 2px 0;letter-spacing:.02em}
-  .caption i.dot{margin:0 5px}
+  /* 空态：拍照按钮给足地方，别把下半屏也占了 */
+  .frame.is-empty{width:100%}
+  .dropzone{aspect-ratio:auto;min-height:0;padding:20px 16px 18px;gap:11px}
+  .dropzone .glyph{width:30px;height:30px;margin-bottom:2px}
+  .dz-eyebrow{font-size:8.5px;letter-spacing:.2em}
+  .dz-title{font-size:14px;line-height:1.45}
+  .dz-title span{font-size:11px;margin-top:4px;line-height:1.5}
+  .dz-actions{flex-direction:row;gap:8px;width:100%;margin-top:6px}
+  .dz-actions .btn{flex:1 1 0;justify-content:center;padding:12px 8px;font-size:10.5px;min-height:44px}
+  .dz-note{display:none}
+  .dz-sample{font-size:10px;padding:6px 0}
 
-  /* 桌面的那排设置收起来，改用底部两个大按钮 */
-  .toolbar-dock{display:none}
-  body{padding-bottom:0}
-  .notice{margin:10px 0 0;font-size:11.5px;line-height:1.6}
+  /* 词条区：全屏里唯一能滚的地方 */
+  .lex-col{flex:1 1 auto;min-height:0;min-width:0;width:100%;max-width:100%;height:auto;
+    overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+    border:0;border-top:1px solid var(--rule-strong);background:none;
+    padding:12px 14px calc(104px + env(safe-area-inset-bottom))}
+  .lex-head{margin:0 0 8px}
+  .lex-title{font-size:12px}
+  .lex-total{font-size:20px}
+  .caption{font-size:9.5px;padding:0;margin:0;gap:8px;flex-wrap:wrap}
+  .scene-row{padding:8px 0 0}
+  .tap-row{padding:8px 0 0}
+  .notice{margin:8px 0 0;font-size:11.5px;line-height:1.6}
 
-  /* 词条区：变成结果卡片 */
-  .lex-col{border-left:none;border-top:1px solid var(--rule-strong);
-    padding:16px 14px calc(96px + env(safe-area-inset-bottom));margin-top:14px;
-    background:none}
-  .lex-head{margin-bottom:10px}
-  .lex-title{font-size:13px}
-  .entry{padding:13px 2px;grid-template-columns:22px minmax(0,1fr);gap:0 8px}
-  .entry .w{font-size:19px}
+  .entry{padding:12px 0;grid-template-columns:22px minmax(0,1fr);gap:0 8px;min-width:0}
+  .entry .w,.word{font-size:19px}
   .empty-lex{font-size:11.5px;line-height:1.75}
+  /* 答题区那一排按钮在 390px 下会顶出去，允许换行 */
+  .qb-row{flex-wrap:wrap;gap:6px}
+  .qb-btns{flex-wrap:wrap;gap:5px}
+  .qb-btn{padding:4px 8px;font-size:9.5px}
 
-  /* 底部常驻动作条 */
-  .mbar{
-    display:flex;gap:10px;position:fixed;left:0;right:0;bottom:0;z-index:50;
-    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
-    background:linear-gradient(180deg,rgba(230,228,219,0),rgba(230,228,219,.96) 26%);
-    border-top:1px solid rgba(25,26,22,.12);
-  }
-  .mbar button{
-    flex:1;font-family:"IBM Plex Mono",Consolas,monospace;font-size:11px;letter-spacing:.1em;
-    text-transform:uppercase;padding:14px 10px;border-radius:12px;border:1px solid var(--rule-strong);
-    background:var(--paper-2);color:var(--ink);cursor:pointer;
-  }
-  .mbar button.primary{background:var(--ink);color:var(--paper-2);border-color:var(--ink)}
-  .mbar button:disabled{opacity:.4}
+  /* 底部：四档一行 + 一排小按钮。本来桌面那条工具条在小屏被藏起来了，
+     藏掉就没地方切档，所以这里把它按手机重排，而不是另起一条 */
+  .toolbar-dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:var(--paper);border-top:1px solid var(--rule-strong);
+    box-shadow:0 -8px 18px -14px rgba(25,26,22,.45);
+    padding-bottom:env(safe-area-inset-bottom)}
+  .toolbar{flex-direction:column;align-items:stretch;gap:7px;padding:7px 10px 9px;max-width:none}
+  .steps{gap:5px;flex:none;width:100%}
+  .step-line{display:none}
+  .step{flex:1 1 0;min-width:0;padding:7px 3px 6px;align-items:center;text-align:center;border-radius:9px}
+  .step i{font-size:8px;letter-spacing:.1em}
+  .step span{font-size:12px}
+  .step em{display:none}
+  .tb-side{width:100%;justify-content:space-between;gap:5px;flex:none;flex-wrap:wrap}
+  .sw-quiz .txt{font-size:10px}
+  .tb-btn{padding:7px 8px;font-size:10px;min-height:36px;flex:1 1 0;min-width:0;text-align:center;white-space:nowrap}
+  .tb-export{padding:7px 8px;font-size:10.5px;flex:1 1 0}
+  .mbar{display:none}
 }
 /* ===== 自测模式：先把答案遮住，自己说，再核对 ===== */
 .quizbar{
@@ -522,6 +541,10 @@ body.is-sentence #quizBar{display:none!important}
 .qb-row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .qb-btns{display:flex;gap:6px;margin-left:auto}
 .quizbar .qb-sub{margin-top:5px;font-size:12px;color:var(--ink-2);line-height:1.55}
+.qb-help{background:none;border:0;cursor:pointer;padding:0 0 1px;margin-left:9px;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.06em;
+  color:var(--ink-3);border-bottom:1px dashed var(--rule-strong)}
+.qb-help:hover{color:var(--accent);border-color:var(--accent)}
 .qb-type{margin-top:8px}
 .qb-type input{
   width:100%;box-sizing:border-box;border:1px solid var(--rule-strong);background:#FBF9F2;
@@ -610,6 +633,39 @@ body.is-sentence #quizBar{display:none!important}
   font-family:"Noto Serif SC",serif;font-size:11px;color:var(--ink-2);white-space:nowrap}
 .qask button:hover{border-color:var(--accent);color:var(--accent)}
 .qask button.done{border-color:#3A6B3A;color:#3A6B3A}
+/* ===== 手机端最终覆盖：必须放最后，才能压过上面同名的桌面规则 ===== */
+@media (max-width: 820px){
+  body{width:100%;max-width:100vw;overflow-x:hidden}
+  .layout,.stage-col,.lex-col{width:100%;max-width:100%;min-width:0}
+  .lex-col>*{min-width:0}
+  .qb-row{gap:6px;align-items:center}
+  .qb-btns{margin-left:0;flex-wrap:wrap;gap:5px;width:100%}
+  .qb-btn{padding:5px 9px;font-size:10px;flex:0 0 auto}
+  .qb-sub,.qb-hint,.qask{overflow-wrap:anywhere;word-break:break-word}
+  .entry{grid-template-columns:22px minmax(0,1fr)}
+  .toolbar{width:100%;max-width:100%}
+  .tb-side{gap:6px;flex-wrap:nowrap}
+  .tb-btn,.tb-export{flex:1 1 0;min-width:0;white-space:nowrap;text-align:center;justify-content:center;display:inline-flex;align-items:center}
+  .sw-quiz{flex:0 0 auto}
+  .dz-lan{display:none}
+  /* 手机上竖向空间比桌面金贵：标题和数量并成一行，SPECIMEN 那行压到最小 */
+  .lex-head{margin:0 0 5px;align-items:center}
+  .lex-title{font-size:9px;letter-spacing:.18em}
+  .lex-title span{display:inline;font-size:13px;margin:0 0 0 6px;letter-spacing:.04em}
+  .lex-total{font-size:16px}
+  .lex-total small{display:none}
+  .caption{font-size:8.5px;line-height:1.5}
+  .caption b{font-size:8.5px;letter-spacing:.04em}
+  .scene-row{padding:5px 0 0}
+  .scene-cur{font-size:10px}
+  .tap-row{padding:6px 0 0}
+  .tap-toggle{font-size:10px}
+  .quizbar{margin:7px 0 2px;padding:7px 9px}
+  #canvas{max-height:40dvh}
+  /* 双击编号记一笔的入口在触屏上要靠双击，别让浏览器把它当缩放 */
+  #canvas{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .btn,.tb-btn,.step,.qb-btn,.qcheck,.qpeek,.scene-cur{-webkit-tap-highlight-color:transparent}
+}
 *[hidden]{display:none!important}
 </style>
 </head>
@@ -648,14 +704,15 @@ body.is-sentence #quizBar{display:none!important}
         <div class="dz-actions">
           <button class="btn btn--solid" id="btnPick">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 18V6h16v12z"></path><path d="M4 15l4.5-4 3.5 3 3-2.5L20 15"></path></svg>
-            选择照片
+            <span class="btn-txt" data-m="相册">选择照片</span>
           </button>
           <button class="btn" id="btnCamera">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 7.5h4l1.6-2h6.8l1.6 2h4v12H3z"></path><circle cx="12" cy="13" r="3.4"></circle></svg>
-            手机拍照
+            <span class="btn-txt" data-m="拍照">手机拍照</span>
           </button>
         </div>
         <div class="dz-note">支持 JPG / PNG / WebP，也可以直接 Ctrl+V 粘贴</div>
+        <div class="dz-lan" id="dzLan" hidden></div>
         <button class="dz-sample" id="btnSample">没有照片？先用一张示例试试</button>
       </div>
 
@@ -758,6 +815,7 @@ body.is-sentence #quizBar{display:none!important}
     <div class="quizbar" id="quizBar" hidden>
       <div class="qb-row">
         <span class="qb-txt">先自己说</span>
+        <button class="qb-help" id="qbHelp" aria-expanded="true">怎么用</button>
         <span class="qb-btns">
           <button class="qb-btn" id="quizFrames" aria-pressed="false">全部框</button>
           <button class="qb-btn" id="soloDots" aria-pressed="true">只看当前</button>
@@ -765,7 +823,7 @@ body.is-sentence #quizBar{display:none!important}
           <button class="qb-btn" id="quizToggleAll">全部揭开</button>
         </span>
       </div>
-      <div class="qb-sub">每一条前面都有一个输入框，对着图上那个编号想到什么就打进去，回车核对；实在想不出，空着点「核对」直接看答案。鼠标停在某一条上，左边会亮出它框住的那块。<br>觉得某一框指得不对：双击图上那个编号就行，记一笔，不用你动手改。</div>
+      <div class="qb-sub" id="qbSub">每一条前面都有一个输入框，对着图上那个编号想到什么就打进去，回车核对；实在想不出，空着点「核对」直接看答案。鼠标停在某一条上，左边会亮出它框住的那块。<br>觉得某一框指得不对：双击图上那个编号就行，记一笔，不用你动手改。</div>
       <div class="qb-feed" id="quizFeed"></div>
     </div>
 
@@ -1480,10 +1538,32 @@ async function pingCloud(){
     state.cloudOk = !!j.ok;
     state.cloudNote = j.model ? ("模型 " + j.model) : "";
     if (j.lan) {
+      const host = j.lan + ":" + (j.port || 8787);
       const el = $("lanHint");
       if (el) {
-        el.innerHTML = "手机打开：<b>http://" + j.lan + ":" + (j.port || 8787) + "/</b>（同一个 WiFi）";
+        el.innerHTML = "手机打开：<b>http://" + host + "/</b>（同一个 WiFi）";
         el.hidden = false;
+      }
+      // 电脑上打开时，地址就贴在空态的选图按钮下面，不用钻进设置里找
+      const dz = $("dzLan");
+      if (dz) {
+        dz.hidden = false;
+        dz.innerHTML = '手机打开 <b>' + host + '</b>　点一下复制';
+        dz.onclick = function () {
+          const t = "http://" + host + "/";
+          try {
+            navigator.clipboard.writeText(t);
+          } catch (err) {
+            const ta = document.createElement("textarea");
+            ta.value = t; document.body.appendChild(ta); ta.select();
+            try { document.execCommand("copy"); } catch (e2) {}
+            ta.remove();
+          }
+          dz.innerHTML = '已复制 <b>' + host + '</b>';
+          setTimeout(function () {
+            dz.innerHTML = '手机打开 <b>' + host + '</b>　点一下复制';
+          }, 1600);
+        };
       }
     }
     return state.cloudOk;
@@ -3158,6 +3238,87 @@ function chipRectFor(box, cw, ch, fs, chipW, chipH, placed, anchor){
   return { x: Math.max(2, Math.min(x0, cw - chipW - 2)), y: Math.max(2, y0 + 2), w: chipW, h: chipH };
 }
 
+/* 选中词条时，在照片角落放一块局部放大镜。
+   编号在主图上可能挨得很近；放大原照片能看清它落在食物、盘沿还是托盘上。
+   中心标记仍是模型给的定位点，明确标成“估计”，不把它包装成精确分割边界。 */
+function drawFocusLoupe(cw, ch){
+  const word = state.focusedWord || state.hoverWord;
+  if (!word || !state.img || !cw || !ch) return;
+  const b = (state.boxes || []).filter(function (o) { return o.word === word; })[0];
+  if (!b || !b.box) return;
+
+  const anchor = b.anchor || { x: (b.box.xmin + b.box.xmax) / 2, y: (b.box.ymin + b.box.ymax) / 2 };
+  const ax = anchor.x / 100 * cw, ay = anchor.y / 100 * ch;
+  const iw = Math.min(224, Math.max(112, cw * 0.34));
+  const ih = Math.min(184, Math.max(104, ch * 0.30));
+  const header = Math.max(24, Math.round(ih * 0.19));
+  const margin = Math.max(8, Math.round(cw * 0.018));
+  const corners = [
+    { x: margin, y: margin },
+    { x: cw - iw - margin, y: margin },
+    { x: margin, y: ch - ih - margin },
+    { x: cw - iw - margin, y: ch - ih - margin }
+  ];
+  // 把放大镜放到离目标最远的角，尽量不遮住正要看的位置。
+  let pos = corners[0], far = -Infinity;
+  corners.forEach(function (p) {
+    const d = Math.hypot(p.x + iw / 2 - ax, p.y + ih / 2 - ay);
+    if (d > far) { far = d; pos = p; }
+  });
+
+  const aspect = (iw - 2) / Math.max(1, ih - header - 2);
+  const boxW = Math.max(1, (b.box.xmax - b.box.xmin) / 100 * cw);
+  const boxH = Math.max(1, (b.box.ymax - b.box.ymin) / 100 * ch);
+  // 至少放大约 2.4 倍；目标框很大时按框大小取景，避免把主体裁掉。
+  let cropW = Math.min(cw, Math.max(cw * 0.16, boxW * 1.55, boxH * aspect * 1.55));
+  let cropH = cropW / aspect;
+  if (cropH > ch) { cropH = ch; cropW = cropH * aspect; }
+  let sx = ax - cropW / 2, sy = ay - cropH / 2;
+  sx = Math.max(0, Math.min(cw - cropW, sx));
+  sy = Math.max(0, Math.min(ch - cropH, sy));
+  const dx = pos.x + 1, dy = pos.y + header;
+  const dw = iw - 2, dh = ih - header - 2;
+
+  ctx.save();
+  // 纸色外框和墨色标题条承接项目现有的标本页视觉。
+  ctx.fillStyle = "rgba(25,26,22,.94)";
+  ctx.fillRect(pos.x, pos.y, iw, ih);
+  ctx.fillStyle = "#F5F2E9";
+  ctx.fillRect(dx, dy, dw, dh);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(state.img, sx / cw * (state.img.naturalWidth || state.img.width),
+    sy / ch * (state.img.naturalHeight || state.img.height),
+    cropW / cw * (state.img.naturalWidth || state.img.width),
+    cropH / ch * (state.img.naturalHeight || state.img.height), dx, dy, dw, dh);
+
+  // 红色准星强调模型给出的估计点；周围不补画整框，避免把不准的边界说成事实。
+  const tx = dx + (ax - sx) / cropW * dw;
+  const ty = dy + (ay - sy) / cropH * dh;
+  const rr = Math.max(5, Math.min(10, Math.min(dw, dh) * 0.075));
+  ctx.beginPath(); ctx.arc(tx, ty, rr, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(168,51,31,.18)"; ctx.fill();
+  ctx.strokeStyle = "#F5F2E9"; ctx.lineWidth = Math.max(2, rr * 0.42); ctx.stroke();
+  ctx.strokeStyle = "#A8331F"; ctx.lineWidth = Math.max(1.2, rr * 0.2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(tx, ty, Math.max(1.5, rr * 0.22), 0, Math.PI * 2);
+  ctx.fillStyle = "#A8331F"; ctx.fill();
+
+  const num = String(b.num || state.boxes.indexOf(b) + 1).padStart(2, "0");
+  const revealed = !state.quiz || state.revealed.has(b.word);
+  const title = num + "  ·  " + (revealed ? b.word : "定位细节");
+  const titleSize = Math.max(10, Math.min(13, Math.round(header * 0.43)));
+  ctx.font = "500 " + titleSize + "px " + FONT_MONO;
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#F5F2E9";
+  ctx.fillText(title, pos.x + 9, pos.y + header * 0.43);
+  ctx.font = "400 " + Math.max(8, titleSize - 2) + "px " + FONT_ZH;
+  ctx.fillStyle = "#D4D0C4";
+  ctx.fillText("定位点为模型估计", pos.x + 9, pos.y + header * 0.78);
+  ctx.strokeStyle = "#A8331F"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pos.x, pos.y + ih - 1); ctx.lineTo(pos.x + iw, pos.y + ih - 1); ctx.stroke();
+  ctx.restore();
+}
+
 /* 照片尺寸按窗口剩下的地方算：先定高度，宽度跟着照片比例走。
    照片 + 标本条 + 提示行合成一张卡片，整张卡片跟右边词条贴在一起居中，
    所以不会再出现“图在左栏正中、右边空出一条没人管”的样子。 */
@@ -3485,6 +3646,7 @@ function draw(){
     if (window.__lbl) document.title = "LBL " + window.__lbl.join(" ");
     // 大框那个小箭头已经删了（用户明确说"怎么还在啊这个箭线"，看一次就误读成"指向某个东西"）。
     // 不要再加回来。
+    drawFocusLoupe(cw, ch);
     drawPending();
     return;
   }
@@ -3590,6 +3752,7 @@ function draw(){
     }
   });
 
+  drawFocusLoupe(cw, ch);
   drawPending();
 }
 
@@ -3733,7 +3896,7 @@ function renderEntries(){
               (e.aliases && e.aliases.length ? '<span class="alias">· ' + e.aliases.map(esc).join(' · ') + '</span>' : '') +
               '<span class="count">' + (e.count > 1 ? "×" + e.count : "") + '</span>' +
               '<button class="icon-btn" data-speak="' + esc(e.word) + '" title="朗读" aria-label="朗读 ' + esc(e.word) + '">' + SPK_SVG + '</button>'
-            : '<input class="qin" type="text" data-q="' + esc(e.word) + '" placeholder="想到什么就打进来" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="第 ' + idx + ' 个词的英文">' +
+            : '<input class="qin" type="text" data-q="' + esc(e.word) + '" placeholder="想到什么就打进来" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" inputmode="text" aria-label="第 ' + idx + ' 个词的英文">' +
               '<button class="qcheck" data-check="' + esc(e.word) + '" title="打对了回车也行">核对</button>' +
               '<button class="qpeek" data-peek="' + esc(e.word) + '" title="不用清空，直接看答案">答案</button>') +
           '<button class="icon-btn' + (isSaved ? ' saved' : '') + '" data-save="' + esc(e.word) + '" title="收藏" aria-pressed="' + isSaved + '" aria-label="收藏 ' + esc(e.word) + '">' + (isSaved ? STAR_FILL_SVG : STAR_SVG) + '</button>' +
@@ -4730,6 +4893,8 @@ function doCanvasClick(e){
     })[0];
     if (li) {
       li.classList.add("hot");
+      // 手机上词条区在照片下面，点编号得把那条滚进来，否则只听见声音看不到字
+      try { li.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (err) {}
       setTimeout(function () { li.classList.remove("hot"); }, 900);
     }
     return;
@@ -4998,6 +5163,58 @@ $("cloudState").addEventListener("click", async function () {
 })();
 
 document.fonts.ready.then(function () { if (state.img) draw(); });
+
+/* 手机上两个按钮叫「相册 / 拍照」才是人话：桌面上一个叫「选择照片」，
+   可手机上它打开的就是相册，按钮写的跟做的不一样会让人犹豫 */
+(function () {
+  if (!window.matchMedia("(max-width: 820px)").matches) return;
+  document.querySelectorAll(".btn-txt[data-m]").forEach(function (el) {
+    el.textContent = el.getAttribute("data-m");
+  });
+})();
+
+/* 「怎么用」那段说明：手机上第一次进来先收起，不然首屏一条词都看不到；
+   桌面上先摊开当新手引导。用户自己开合过就记住他的选择 */
+(function () {
+  const btn = $("qbHelp"), sub = $("qbSub");
+  if (!btn || !sub) return;
+  const KEY = "lens-lexicon.qbhelp.v1";
+  const phone = window.matchMedia("(max-width: 820px)").matches;
+  let open;
+  try {
+    const v = localStorage.getItem(KEY);
+    open = (v === null) ? !phone : (v === "1");
+  } catch (e) { open = !phone; }
+  function apply(o) {
+    sub.hidden = !o;
+    btn.setAttribute("aria-expanded", o ? "true" : "false");
+    btn.textContent = o ? "收起" : "怎么用";
+  }
+  apply(open);
+  btn.addEventListener("click", function () {
+    open = !open;
+    apply(open);
+    try { localStorage.setItem(KEY, open ? "1" : "0"); } catch (e) {}
+  });
+})();
+</script>
+<script>
+/* 临时诊断：?diag=1 时把视口宽度和超宽元素写进 title，供 headless dump-dom 抓取 */
+if (location.search.indexOf('diag=1') > -1) {
+  setTimeout(function () {
+    var vw = document.documentElement.clientWidth;
+    var out = ['vw=' + vw, 'sw=' + document.documentElement.scrollWidth, 'bw=' + document.body.getBoundingClientRect().width];
+    var els = document.querySelectorAll('body *');
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i], r = e.getBoundingClientRect();
+      if (r.width > 0 && r.right > vw + 1) {
+        out.push((e.id ? '#' + e.id : e.tagName.toLowerCase()) + '.' + String(e.className || '').split(' ')[0] + ' L' + Math.round(r.left) + ' R' + Math.round(r.right) + ' W' + Math.round(r.width));
+        if (out.length > 16) break;
+      }
+    }
+    document.title = out.join(' ~ ');
+  }, 5000);
+}
 </script>
 </body>
 </html>
