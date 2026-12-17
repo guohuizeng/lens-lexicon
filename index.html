@@ -1168,7 +1168,9 @@ button,input{caret-color:var(--accent)}
      做成抬头右侧一行小字，点一下就揭，误触代价也低。 */
   .immerse .im-peek{
     font-family:inherit;font-size:11.5px;line-height:1;
-    background:none;border:0;padding:0 0 1px;margin:0;
+    background:none;border:0;
+    /* 字只有 11.5px，热区靠 padding 撑到 30px 高，拇指才点得准 */
+    padding:9px 6px;margin:-9px -6px;
     color:var(--accent);letter-spacing:.04em;cursor:pointer;
     text-decoration:underline;text-underline-offset:3px;
     text-decoration-thickness:.5px;-webkit-tap-highlight-color:transparent
