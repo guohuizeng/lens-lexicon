@@ -13,7 +13,7 @@
  *   把下面的 VERSION 改一下（v1 → v2 …），浏览器才会认为 sw.js 变了、重新拉一遍 shell。
  */
 
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'lens-lexicon-' + VERSION;
 
 const SHELL = [
