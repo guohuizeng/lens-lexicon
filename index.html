@@ -5573,5 +5573,25 @@ if (location.search.indexOf('diag=1') > -1) {
   }, 5000);
 }
 </script>
+<script>
+/* 离线缓存（只对 HTTPS 生效，本地 http://127.0.0.1 开发不受影响）
+   目的：GitHub Pages 在国内首次打开要 5–12 秒，装上缓存后从主屏点开是本地文件，几乎瞬开。 */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+      /* 有新版本时让它静默接管，不弹任何东西打扰用户 */
+      reg.addEventListener('updatefound', function () {
+        var w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', function () {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) {
+            try { w.postMessage({ type: 'skipwaiting' }); } catch (e) {}
+          }
+        });
+      });
+    }).catch(function () {});
+  });
+}
+</script>
 </body>
 </html>
