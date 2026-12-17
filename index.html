@@ -481,7 +481,11 @@ body.is-sentence #quizBar{display:none!important}
    这么排的理由：答题时必须同时看见图和编号。上下堆成一条长页面去滚，
    看词的时候看不见图、看图的时候看不见词，等于把"对着编号说出这个词"这件事断了。 */
 @media (max-width: 820px){
+  /* Safari 上 height:100% 拿的是「大视口」——把底部工具栏那 80~100px 也算进去了，
+     于是页面以为自己是满的，实际最底下那截被工具栏盖住：
+     答题卡的「核对」按钮只露出上沿一条黑边。dvh 跟着可视区走。 */
   html,body{height:100%;max-width:100%;overflow-x:hidden}
+  @supports (height:100dvh){ html,body{height:100dvh} }
   body{display:flex;flex-direction:column;overflow:hidden;padding:0;overscroll-behavior:none}
   .masthead{flex:0 0 auto;position:static;padding:calc(9px + env(safe-area-inset-top)) 14px 9px;
     align-items:center;gap:10px;background:none;backdrop-filter:none;border-bottom:1px solid var(--rule)}
@@ -4178,14 +4182,44 @@ function immerseTarget(){
    iOS 上 innerHeight 不变、只有 visualViewport 会缩，所以用两者的差算出键盘高度，
    写进 --kb 让 body 多让出这么多，照片区被压扁、输入条顶到键盘上沿。
    页面本身不滚动，这一步是「看得见输入框」的唯一保证。 */
+/* iOS 上 focus() 默认会把输入框 scrollIntoView，整页被顶上去、照片跑掉半张；
+   再让根节点自己滚回 0，等于「键盘起来了，但页面没动」。 */
+function focusImmerse(el, select){
+  if (!el) return;
+  try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+  if (select) { try { el.select(); } catch (e) {} }
+  if (window.scrollY || window.pageYOffset || document.documentElement.scrollTop) {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }
+}
+(function pinRoot(){
+  /* iOS 键盘弹起时浏览器仍可能推一下根节点，按住它 */
+  const vv = window.visualViewport;
+  if (!vv) return;
+  function hold(){
+    if (!document.body.classList.contains("immerse-on")) return;
+    if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
+  }
+  vv.addEventListener("scroll", hold);
+  vv.addEventListener("resize", hold);
+})();
 function trackKeyboard(){
   const vv = window.visualViewport;
   if (!vv) return;
-  function upd(){
+  let raf = 0, last = -1;
+  function apply(){
+    raf = 0;
     const on = document.body.classList.contains("immerse-on");
     const kb = on ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    /* 键盘收放动画会连发十几个 resize，每次都改 --kb 会让照片抖着往上顶。
+       只认稳定值：同一次收放只写一次。 */
+    if (Math.abs(kb - last) < 4) return;
+    last = kb;
     document.documentElement.style.setProperty("--kb", kb > 100 ? kb + "px" : "0px");
   }
+  function upd(){ if (!raf) raf = requestAnimationFrame(apply); }
   vv.addEventListener("resize", upd);
   vv.addEventListener("scroll", upd);
   window.__updKB = upd;
@@ -4213,7 +4247,28 @@ function syncImmerse(){
   /* 答题时底栏少一排，高度变了，得重新量一次 */
   syncDock();
   if (window.__updKB) window.__updKB();
-  if (!on) return;
+  if (!on) {
+    /* 答题结束：把答题态借用的聚焦和呼吸还回去，不然最后一个词的框会一直亮着 */
+    if (state.__immerseFocus) {
+      state.__immerseFocus = false;
+      state.focusedWord = null;
+      stopPulse();
+      draw();
+    }
+    return;
+  }
+  /* 图上必须亮着「现在该答的那一个」。
+     之前这里谁都没给 focusedWord 赋值，draw() 用的还是上一次 hover/pin 留下的词：
+     答 01 时图上没编号也没框，答完 01 走到 02，图上才亮出 01 —— 永远慢一拍，
+     呼吸动画也因为 focusedWord 一直是空而起不来。 */
+  const goal = t.inp.dataset.q;
+  state.__immerseFocus = true;
+  state.pin = null;
+  if (goal && state.focusedWord !== goal) {
+    state.focusedWord = goal;
+    draw();
+  }
+  startPulse();
   const ix = $("imIdx");
   if (ix) ix.textContent = String(t.idx).padStart(2, "0");
   /* 抬头两行信息：这是第几类东西、做到第几个了。
@@ -4264,10 +4319,10 @@ function imSubmit(force){
     if (e.key === "Enter" || e.keyCode === 13) {
       e.preventDefault();
       imSubmit(false);
-      try { im.focus(); } catch (err) {}
+      focusImmerse(im);
     }
   });
-  if (go) go.addEventListener("click", function(){ imSubmit(false); try { im.focus(); } catch (err) {} });
+  if (go) go.addEventListener("click", function(){ imSubmit(false); focusImmerse(im); });
   if (pk) pk.addEventListener("click", function(){ imSubmit(true); });
 
   /* 底栏高度会随屏宽和横竖屏变，跟着量 */
@@ -4905,7 +4960,7 @@ function qBad(li, msg){
     const im = $("imInp");
     if (im) {
       im.classList.remove("ok"); im.classList.add("bad");
-      try { im.focus(); im.select(); } catch (e) {}
+      focusImmerse(im, true);
     }
   }
 }
@@ -5057,7 +5112,7 @@ function qOk(word, msg, advance){
       im.classList.remove("bad"); im.classList.add("ok");
       const fb = $("imFb");
       if (fb) fb.textContent = msg;
-      setTimeout(function () { try { im.focus(); } catch (e) {} }, 40);
+      setTimeout(function () { focusImmerse(im); }, 40);
     } else if (!focusNextPending(word)) {
       if (feed) feed.textContent = msg + " 这一档已经全部答完了。";
     }
