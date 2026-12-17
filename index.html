@@ -763,6 +763,17 @@ body.is-sentence #quizBar{display:none!important}
 
       <canvas id="canvas" hidden></canvas>
 
+      <!-- 手机上在照片上直接打字：盯着图练下一个编号，不用往下滚去找输入框 -->
+      <div class="immerse" id="immerseBar" aria-live="polite">
+        <span class="im-fb" id="imFb"></span>
+        <span class="im-idx" id="imIdx">01</span>
+        <input class="im-in" id="imInp" type="text" placeholder="想到什么就打进来"
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               enterkeyhint="go" inputmode="text" aria-label="在照片上直接输入这个词的英文">
+        <button class="im-btn im-go" id="imGo" type="button">核对</button>
+        <button class="im-btn" id="imPeek" type="button">答案</button>
+      </div>
+
       <div class="overlay" id="overlay" hidden>
         <div class="ov-inner">
           <div class="ov-title" id="ovTitle">正在加载识别模型</div>
@@ -839,7 +850,7 @@ body.is-sentence #quizBar{display:none!important}
   </div>
 
   <!-- ===== 右：词条 ===== -->
-  <aside class="lex-col">
+  <aside class="lex-col" id="lexCol">
     <div class="lex-head">
       <div class="lex-title">Lexicon<span>词条</span></div>
       <div class="lex-head-r">
@@ -1061,6 +1072,83 @@ button,input{caret-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){
   .brand-mark,.frame,.glyph,.dz-actions .btn,.entry,.entry .idx,.word,.icon-btn,.step,.step-line::after,.filter-btn,.tb-btn,.qb-btn,.qcheck,.sp-btn,.sp-chip,.sp-piece{transition-duration:.01ms!important}
   .step.on::after{animation:none}
+}
+
+/* ==========================================================================
+   手机沉浸答题：照片铺满，输入框压在照片上（2026-12-17）
+   原来是「照片 40dvh + 词条占下半屏」。手机上这个高度意味着：一张竖图
+   左右各留六七十像素空白，而下面「先自己说」和词条行把屏幕塞满。
+   练的时候眼睛要在图和输入框之间来回跳，还得往下滚才够得着输入框。
+   现在反过来：照片吃掉整个屏，输入框浮在照片下沿，练完一句自动换下一个编号。
+   ========================================================================== */
+@media (max-width: 820px){
+  /* 照片区：从固定 40dvh 改成吃掉剩余全部高度 */
+  .stage-col{
+    flex:1 1 auto;min-height:0;padding:0;position:relative;
+    align-items:stretch;justify-content:stretch;overflow:hidden;background:#12130f
+  }
+  .frame{
+    width:100%;height:100%;max-width:100%;margin:0;border:0;border-radius:0;
+    box-shadow:none;display:flex;align-items:center;justify-content:center;
+    background:transparent;position:relative
+  }
+  .frame .tick{display:none}
+  #canvas{
+    width:100%;height:100%;max-width:none;max-height:none;
+    object-fit:contain;display:block
+  }
+  /* 空态还是原来那张卡片，别铺成一大块黑 */
+  .frame.is-empty{background:var(--paper);align-items:center}
+
+  /* 词条区：答题时压在底边，只留标题那一行；点一下才展开 */
+  .lex-col{
+    flex:0 0 auto;min-height:0;max-height:26dvh;
+    transition:max-height .2s ease;overflow-y:auto
+  }
+  body.lex-fold .lex-col{
+    max-height:42px;overflow:hidden;cursor:pointer;
+    padding-top:8px;padding-bottom:6px
+  }
+  body.lex-fold .lex-col > *:not(.lex-head){display:none}
+
+  /* 照片上的输入条 */
+  .immerse{
+    position:absolute;left:10px;right:10px;z-index:30;
+    bottom:calc(10px + env(safe-area-inset-bottom));
+    display:none;align-items:center;gap:7px;
+    background:rgba(245,242,233,.95);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    border:1px solid rgba(25,26,22,.16);border-radius:12px;
+    padding:7px 8px;
+    box-shadow:0 14px 32px -18px rgba(0,0,0,.9)
+  }
+  body.immerse-on .immerse{display:flex}
+  .immerse .im-idx{
+    flex:0 0 auto;font-family:"IBM Plex Mono",monospace;font-size:11px;
+    letter-spacing:.14em;color:var(--accent);font-weight:600;padding-left:2px
+  }
+  .immerse .im-in{
+    flex:1 1 auto;min-width:0;border:0;border-bottom:1.5px solid rgba(25,26,22,.26);
+    background:none;padding:5px 2px;font-family:inherit;color:var(--ink);
+    font-size:16px;line-height:1.2;outline:none;border-radius:0;
+    -webkit-appearance:none;appearance:none
+  }
+  .immerse .im-in::placeholder{color:var(--ink-3);font-size:11px;letter-spacing:.04em}
+  .immerse .im-in:focus{border-bottom-color:var(--accent)}
+  .immerse .im-btn{
+    flex:0 0 auto;font-family:inherit;font-size:11px;padding:7px 9px;
+    border:1px solid rgba(25,26,22,.22);border-radius:8px;background:none;
+    color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;
+    line-height:1;white-space:nowrap
+  }
+  .immerse .im-btn.im-go{background:var(--ink);border-color:var(--ink);color:#F5F2E9}
+  .immerse .im-btn:active{transform:translateY(1px)}
+  .immerse .im-fb{
+    position:absolute;left:6px;right:6px;bottom:100%;margin-bottom:6px;
+    text-align:center;font-size:10.5px;line-height:1.4;color:var(--accent);
+    letter-spacing:.02em;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.35)
+  }
+  .immerse .im-fb:empty{display:none}
 }
 </style>
 <script>
@@ -3060,6 +3148,7 @@ async function handleSource(kind, payload, name){
   // 新的一张图 = 从第一步重新走，不带上一张的进度
   state.unlocked = 1;
   state.buildParts = [];
+  state.lexOpen = false;   // 换图后词条区重新收起来，把屏幕还给照片
   if (!window.__fixedScene && state.scene !== "objects") {
     state.scene = "objects";
     try { localStorage.setItem(SCENE_KEY, "objects"); } catch (e) {}
@@ -4015,6 +4104,75 @@ function esc(s){
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/* ===== 手机上在照片上直接打字（2026-12-17） =====
+   不另写一套核对逻辑：找出「下一个还没揭开的词条」，把它行内那个 .qin 当真身，
+   浮层只是这个真身的遥控器——点核对就是把浮层的值塞进 .qin，再走原来的 submitRow。
+   这样答对/答错/看答案的规则只有一份，不会两处打架。 */
+function immerseTarget(){
+  if (!state.quiz || !entriesEl) return null;
+  const all = Array.prototype.slice.call(entriesEl.querySelectorAll(".entry"));
+  for (let i = 0; i < all.length; i++) {
+    const inp = all[i].querySelector(".qin");
+    if (inp) return { li: all[i], inp: inp, idx: i + 1 };
+  }
+  return null;
+}
+function syncImmerse(){
+  const bar = $("immerseBar");
+  if (!bar) return;
+  const t = immerseTarget();
+  const on = !!t;
+  document.body.classList.toggle("immerse-on", on);
+  /* 答题时把词条区收成一条，高度让给照片。
+     用户点开看词条之后就别再自动收了，不然刚展开又被弹回去。
+     这一档全答完了（已经没有下一个目标）也自动展开，让人看结果。 */
+  const fold = !!(on && state.quiz && state.img && state.boxes && state.boxes.length && !state.lexOpen);
+  document.body.classList.toggle("lex-fold", fold);
+  if (!on) return;
+  const ix = $("imIdx");
+  if (ix) ix.textContent = String(t.idx).padStart(2, "0");
+  const fb = $("imFb");
+  if (fb) fb.textContent = "";
+}
+function imSubmit(force){
+  const t = immerseTarget();
+  const im = $("imInp");
+  if (!t || !im) return;
+  t.inp.value = (im.value || "").trim();
+  const fb = $("imFb");
+  if (fb) fb.textContent = "";
+  submitRow(t.inp, force);
+}
+(function bindImmerse(){
+  const col = $("lexCol");
+  if (col) {
+    col.addEventListener("click", function(){
+      if (!document.body.classList.contains("lex-fold")) return;
+      state.lexOpen = true;
+      document.body.classList.remove("lex-fold");
+    });
+  }
+  /* 展看之后捏回去：点标题那一行收起来，把屏幕还给照片 */
+  const head = document.querySelector(".lex-head");
+  if (head) head.addEventListener("click", function(e){
+    if (document.body.classList.contains("lex-fold")) return;
+    e.stopPropagation();
+    state.lexOpen = false;
+    document.body.classList.add("lex-fold");
+  });
+  const im = $("imInp"), go = $("imGo"), pk = $("imPeek");
+  if (!im) return;
+  im.addEventListener("keydown", function(e){
+    if (e.key === "Enter" || e.keyCode === 13) {
+      e.preventDefault();
+      imSubmit(false);
+      try { im.focus(); } catch (err) {}
+    }
+  });
+  if (go) go.addEventListener("click", function(){ imSubmit(false); try { im.focus(); } catch (err) {} });
+  if (pk) pk.addEventListener("click", function(){ imSubmit(true); });
+})();
+
 function renderEntries(){
   // 「是哪种？」那一块是用户还没做完的选择：整表重画（比如点词头看英英释义）不能把它弄丢
   const heldAsk = [];
@@ -4033,6 +4191,7 @@ function renderEntries(){
     if (wpEl) { wpEl.hidden = false; renderWrong(); }
     lexTotal.innerHTML = (state.wrong || []).length + "<small>entries</small>";
     savedNum.textContent = String(state.saved.size);
+    syncImmerse();
     return;
   }
   if (wpEl) wpEl.hidden = true;
@@ -4049,6 +4208,7 @@ function renderEntries(){
     emptyLex.innerHTML = state.filter === "saved"
       ? "<b>No saved words</b>点词条右侧的星标，把想记的词收进来；收藏存在你自己的浏览器里。"
       : "<b>No entries yet</b>照片里出现的物体会在这里排成词条：音标、词性、意思、一句例句。<br>点词头可以听发音，点右侧星标把它加进收藏。<br><br>云端模式认得几十种常见物件（含蒸笼、汤勺、店招、栏杆这类）；<br>本机模式只有 80 类：杯子、书本、电脑、桌椅、食物、植物、动物、车辆……";
+    syncImmerse();
     return;
   }
   emptyLex.style.display = "none";
@@ -4108,6 +4268,7 @@ function renderEntries(){
     try { li = entriesEl.querySelector('.entry[data-word="' + CSS.escape(h.word) + '"]'); } catch (e) { li = null; }
     if (li && !li.querySelector(".qask")) li.appendChild(h.el);
   });
+  syncImmerse();
 }
 
 /* ===== 英英词典：点单词，看英文怎么解释它 ===== */
@@ -4771,8 +4932,18 @@ function qOk(word, msg, advance){
   maybeUnlock();
   const feed = $("quizFeed");
   if (feed) { feed.className = "qb-feed ok"; feed.textContent = msg; }
-  if (advance && !focusNextPending(word)) {
-    if (feed) feed.textContent = msg + " 这一档已经全部答完了。";
+  if (advance) {
+    const im = $("imInp");
+    /* 手机上是「在照片上打字」的模式：光标别跑去下面词条区那一行看不见的输入框，
+       留在浮层里，编号自动换成下一个。 */
+    if (im && document.body.classList.contains("immerse-on")) {
+      im.value = "";
+      const fb = $("imFb");
+      if (fb) fb.textContent = msg;
+      setTimeout(function () { try { im.focus(); } catch (e) {} }, 40);
+    } else if (!focusNextPending(word)) {
+      if (feed) feed.textContent = msg + " 这一档已经全部答完了。";
+    }
   }
 }
 /* 单独一行核对：打对了回车，或者点这一行的「核对」；空着点「核对」＝直接看答案 */
