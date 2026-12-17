@@ -2000,17 +2000,13 @@ async function refineBoxesAsync(img, all){
   setRefineNote("框校准中…");
   let txt = "";
   try {
-    const r = await fetch(CLOUD_BASE + "/api/name", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        image: imgToDataUrl(img, 1024, 0.82),
-        prompt: PROMPT_BOXES(targets.map(function (b) { return b.word; }))
-      })
-    });
-    const j = await r.json().catch(function () { return {}; });
-    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
-    txt = j.text || "";
+    /* 走 fetchNameText：直连模式直接发服务商，本地代理模式才打 /api/name。
+       以前这里写死 CLOUD_BASE + "/api/name"，线上（https 下 CLOUD_BASE 是空串）
+       会打到 github.io/api/name 拿 404，框就永远收不紧——静默失败，没人看得见。 */
+    txt = await fetchNameText(
+      imgToDataUrl(img, 1024, 0.82),
+      PROMPT_BOXES(targets.map(function (b) { return b.word; }))
+    );
   } catch (e) {
     if (my === refineSeq) setRefineNote("");
     return;
@@ -2107,25 +2103,14 @@ function mergeDupes(all){
   return list.filter(function (b) { return !drop.has(b); });
 }
 
+/* 补词第二轮：同样必须走 fetchNameText，否则线上直连会打到 github.io/api/name 拿 404，
+   「名词不够 10 个再补一轮」这条逻辑等于不存在。 */
 async function cloudName(img, promptOverride){
-  const image = imgToDataUrl(img, 1024, 0.82);
-  let lastErr = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const r = await fetch(CLOUD_BASE + "/api/name", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: image, prompt: promptOverride || CLOUD_PROMPTS[state.scene] || CLOUD_PROMPT })
-      });
-      const j = await r.json().catch(function () { return {}; });
-      if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
-      return parseCloudJSON(j.text);
-    } catch (err) {
-      lastErr = err;
-      await new Promise(function (r) { setTimeout(r, 900); });
-    }
-  }
-  throw lastErr || new Error("CLOUD");
+  const txt = await fetchNameText(
+    imgToDataUrl(img, 1024, 0.82),
+    promptOverride || CLOUD_PROMPTS[state.scene] || CLOUD_PROMPT
+  );
+  return parseCloudJSON(txt);
 }
 
 const CLOUD_STOP = /^(photo|image|picture|background|scene|object|thing|item|text|color|colour|food|material)$/;
@@ -3042,6 +3027,14 @@ async function cloudRecognize(img, urlHint){
     /* 失败分两种：连不上代理，和连上了但模型这次没给出东西。
        以前一律提示"去双击启动.bat"，服务明明开着的时候这句话会把人带偏。 */
     const msg = String((err && err.message) || err);
+    /* 账户问题要说清楚是账户问题。以前一律写成「这一次云端没给出可用的词」，
+       用户拿着欠费提示去查页面，查半天查不出东西。 */
+    const acct = /Arrearage|overdue|good standing|欠费|余额|InvalidApiKey|invalid api key|Incorrect API key|\b401\b/i.test(msg);
+    if (acct) {
+      showNotice("<b>服务商那边把这次请求拒了，不是页面的问题。</b>它原话：" + esc(msg) +
+        "。<br>多数是额度用完或账户欠费——去服务商控制台看「费用 / 免费额度」，充上或换一个 key 就好。");
+      return false;
+    }
     const noService = /CLOUD|Failed to fetch|NetworkError|ECONN|connect|HTTP 5/i.test(msg);
     showNotice(noService
       ? "<b>连不上本地代理，先用本机检测顶上。</b>原因：" + esc(msg) +
