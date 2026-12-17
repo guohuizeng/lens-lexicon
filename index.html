@@ -763,17 +763,6 @@ body.is-sentence #quizBar{display:none!important}
 
       <canvas id="canvas" hidden></canvas>
 
-      <!-- 手机上在照片上直接打字：盯着图练下一个编号，不用往下滚去找输入框 -->
-      <div class="immerse" id="immerseBar" aria-live="polite">
-        <span class="im-fb" id="imFb"></span>
-        <span class="im-idx" id="imIdx">01</span>
-        <input class="im-in" id="imInp" type="text" placeholder="想到什么就打进来"
-               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-               enterkeyhint="go" inputmode="text" aria-label="在照片上直接输入这个词的英文">
-        <button class="im-btn im-go" id="imGo" type="button">核对</button>
-        <button class="im-btn" id="imPeek" type="button">答案</button>
-      </div>
-
       <div class="overlay" id="overlay" hidden>
         <div class="ov-inner">
           <div class="ov-title" id="ovTitle">正在加载识别模型</div>
@@ -781,6 +770,19 @@ body.is-sentence #quizBar{display:none!important}
           <div class="bar" id="ovBar"><i id="ovFill"></i></div>
           <button class="ov-close" id="ovClose" hidden>关闭</button>
         </div>
+      </div>
+    </div>
+
+    <!-- 手机上直接对着图打字：钉在照片正下方的一行，不浮动、不遮盖，键盘弹起来也能看见 -->
+    <div class="immerse" id="immerseBar" aria-live="polite">
+      <div class="im-fb" id="imFb"></div>
+      <div class="im-row">
+        <span class="im-idx" id="imIdx">01</span>
+        <input class="im-in" id="imInp" type="text" placeholder="想到什么就打进来"
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               enterkeyhint="go" inputmode="text" aria-label="在照片下方直接输入这个词的英文">
+        <button class="im-btn im-go" id="imGo" type="button">核对</button>
+        <button class="im-btn" id="imPeek" type="button">答案</button>
       </div>
     </div>
 
@@ -1075,21 +1077,30 @@ button,input{caret-color:var(--accent)}
 }
 
 /* ==========================================================================
-   手机沉浸答题：照片铺满，输入框压在照片上（2026-12-17）
-   原来是「照片 40dvh + 词条占下半屏」。手机上这个高度意味着：一张竖图
-   左右各留六七十像素空白，而下面「先自己说」和词条行把屏幕塞满。
-   练的时候眼睛要在图和输入框之间来回跳，还得往下滚才够得着输入框。
-   现在反过来：照片吃掉整个屏，输入框浮在照片下沿，练完一句自动换下一个编号。
+   手机沉浸答题：照片吃满屏，输入条钉在照片正下方（2026-12-17 二次修）
+   第一版把输入条做成 absolute 浮在照片下沿，真机上翻车：
+   .stage-col 用 flex:1 1 auto（basis=auto），高度按内容算，照片把容器撑爆，
+   浮层跟着被推出屏幕，用户既看不到输入框也滚不到，只能点图上的编号，
+   而点编号走的是「看答案」，不是「输入」。
+   现在改成三件事：
+   1. .stage-col / .frame 都用 flex:1 1 0（basis=0），高度由剩余空间决定，不由内容决定
+   2. 输入条离开浮层，变成照片下方的一行，参与 flex 排版，永远在屏幕上
+   3. 反馈文字也进流，不再 absolute 溢出
    ========================================================================== */
 @media (max-width: 820px){
-  /* 照片区：从固定 40dvh 改成吃掉剩余全部高度 */
+  /* 底栏是 position:fixed，占着屏幕最下面一块。
+     body 里如果不预留这块高度，照片下面的输入条和词条条就会被它整个盖住 ——
+     真机上「输入框看不见、也拉不下去」就是这么来的。 */
+  body{padding-bottom:calc(var(--dock-h,104px) + var(--kb,0px))}
   .stage-col{
-    flex:1 1 auto;min-height:0;padding:0;position:relative;
-    align-items:stretch;justify-content:stretch;overflow:hidden;background:#12130f
+    flex:1 1 0;min-height:0;padding:0;
+    display:flex;flex-direction:column;
+    overflow:hidden;background:#12130f
   }
   .frame{
-    width:100%;height:100%;max-width:100%;margin:0;border:0;border-radius:0;
-    box-shadow:none;display:flex;align-items:center;justify-content:center;
+    flex:1 1 0;min-height:0;width:100%;max-width:100%;height:auto;
+    margin:0;border:0;border-radius:0;box-shadow:none;
+    display:flex;align-items:center;justify-content:center;
     background:transparent;position:relative
   }
   .frame .tick{display:none}
@@ -1098,57 +1109,53 @@ button,input{caret-color:var(--accent)}
     object-fit:contain;display:block
   }
   /* 空态还是原来那张卡片，别铺成一大块黑 */
-  .frame.is-empty{background:var(--paper);align-items:center}
+  .frame.is-empty{background:var(--paper);flex:0 1 auto;min-height:42dvh}
 
-  /* 词条区：答题时压在底边，只留标题那一行；点一下才展开 */
+  /* 词条区：答题时收成一条把手，点一下才展开 */
   .lex-col{
     flex:0 0 auto;min-height:0;max-height:26dvh;
     transition:max-height .2s ease;overflow-y:auto
   }
   body.lex-fold .lex-col{
-    max-height:42px;overflow:hidden;cursor:pointer;
-    padding-top:8px;padding-bottom:6px
+    max-height:40px;overflow:hidden;cursor:pointer;
+    padding-top:7px;padding-bottom:5px
   }
   body.lex-fold .lex-col > *:not(.lex-head){display:none}
 
-  /* 照片上的输入条 */
+  /* 输入条：照片正下方的一行，不浮动、不遮盖 */
   .immerse{
-    position:absolute;left:10px;right:10px;z-index:30;
-    bottom:calc(10px + env(safe-area-inset-bottom));
-    display:none;align-items:center;gap:7px;
-    background:rgba(245,242,233,.95);
-    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-    border:1px solid rgba(25,26,22,.16);border-radius:12px;
-    padding:7px 8px;
-    box-shadow:0 14px 32px -18px rgba(0,0,0,.9)
+    flex:0 0 auto;display:none;flex-direction:column;
+    background:var(--paper);border-top:1px solid rgba(25,26,22,.14);
+    padding:0 10px
   }
   body.immerse-on .immerse{display:flex}
+  .immerse .im-fb{
+    max-height:0;overflow:hidden;text-align:center;
+    font-size:10.5px;line-height:15px;color:var(--accent);letter-spacing:.02em;
+    transition:max-height .15s ease
+  }
+  .immerse .im-fb:not(:empty){max-height:32px;padding:1px 0}
+  .immerse .im-row{display:flex;align-items:center;gap:7px;padding:4px 0 8px}
   .immerse .im-idx{
     flex:0 0 auto;font-family:"IBM Plex Mono",monospace;font-size:11px;
-    letter-spacing:.14em;color:var(--accent);font-weight:600;padding-left:2px
+    letter-spacing:.14em;color:var(--accent);font-weight:600;padding-left:1px
   }
   .immerse .im-in{
     flex:1 1 auto;min-width:0;border:0;border-bottom:1.5px solid rgba(25,26,22,.26);
-    background:none;padding:5px 2px;font-family:inherit;color:var(--ink);
-    font-size:16px;line-height:1.2;outline:none;border-radius:0;
+    background:none;padding:6px 2px;font-family:inherit;color:var(--ink);
+    font-size:16px;line-height:1.25;outline:none;border-radius:0;
     -webkit-appearance:none;appearance:none
   }
   .immerse .im-in::placeholder{color:var(--ink-3);font-size:11px;letter-spacing:.04em}
   .immerse .im-in:focus{border-bottom-color:var(--accent)}
   .immerse .im-btn{
-    flex:0 0 auto;font-family:inherit;font-size:11px;padding:7px 9px;
+    flex:0 0 auto;font-family:inherit;font-size:12px;padding:9px 11px;
     border:1px solid rgba(25,26,22,.22);border-radius:8px;background:none;
     color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;
-    line-height:1;white-space:nowrap
+    line-height:1;white-space:nowrap;min-height:36px
   }
   .immerse .im-btn.im-go{background:var(--ink);border-color:var(--ink);color:#F5F2E9}
   .immerse .im-btn:active{transform:translateY(1px)}
-  .immerse .im-fb{
-    position:absolute;left:6px;right:6px;bottom:100%;margin-bottom:6px;
-    text-align:center;font-size:10.5px;line-height:1.4;color:var(--accent);
-    letter-spacing:.02em;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.35)
-  }
-  .immerse .im-fb:empty{display:none}
 }
 </style>
 <script>
@@ -4117,6 +4124,31 @@ function immerseTarget(){
   }
   return null;
 }
+/* 键盘弹起来会吃掉屏幕下半截，底栏和输入条一起被埋掉。
+   iOS 上 innerHeight 不变、只有 visualViewport 会缩，所以用两者的差算出键盘高度，
+   写进 --kb 让 body 多让出这么多，照片区被压扁、输入条顶到键盘上沿。
+   页面本身不滚动，这一步是「看得见输入框」的唯一保证。 */
+function trackKeyboard(){
+  const vv = window.visualViewport;
+  if (!vv) return;
+  function upd(){
+    const on = document.body.classList.contains("immerse-on");
+    const kb = on ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty("--kb", kb > 100 ? kb + "px" : "0px");
+  }
+  vv.addEventListener("resize", upd);
+  vv.addEventListener("scroll", upd);
+  window.__updKB = upd;
+  upd();
+}
+trackKeyboard();
+/* 底栏是 fixed 的，高度随屏宽变（窄屏四档会挤成两行），所以量出来写进 --dock-h */
+function syncDock(){
+  const d = document.querySelector(".toolbar-dock");
+  if (!d) return;
+  const h = Math.round(d.getBoundingClientRect().height);
+  if (h > 0) document.documentElement.style.setProperty("--dock-h", h + "px");
+}
 function syncImmerse(){
   const bar = $("immerseBar");
   if (!bar) return;
@@ -4128,6 +4160,7 @@ function syncImmerse(){
      这一档全答完了（已经没有下一个目标）也自动展开，让人看结果。 */
   const fold = !!(on && state.quiz && state.img && state.boxes && state.boxes.length && !state.lexOpen);
   document.body.classList.toggle("lex-fold", fold);
+  if (window.__updKB) window.__updKB();
   if (!on) return;
   const ix = $("imIdx");
   if (ix) ix.textContent = String(t.idx).padStart(2, "0");
@@ -4171,6 +4204,12 @@ function imSubmit(force){
   });
   if (go) go.addEventListener("click", function(){ imSubmit(false); try { im.focus(); } catch (err) {} });
   if (pk) pk.addEventListener("click", function(){ imSubmit(true); });
+
+  /* 底栏高度会随屏宽和横竖屏变，跟着量 */
+  syncDock();
+  setTimeout(syncDock, 60);
+  window.addEventListener("resize", syncDock);
+  window.addEventListener("orientationchange", function(){ setTimeout(syncDock, 250); });
 })();
 
 function renderEntries(){
@@ -4793,6 +4832,14 @@ function qBad(li, msg){
   let m = li.querySelector(".qmsg");
   if (!m) { m = document.createElement("div"); m.className = "qmsg"; li.querySelector(".entry-main").appendChild(m); }
   m.textContent = msg;
+  /* 手机上词条是折叠的，这行提示写在词条里等于没写：挪一份到输入条上方，
+     然后把输入框里的错词全选上，直接打字就覆盖掉，不用一个个删。 */
+  if (document.body.classList.contains("immerse-on")) {
+    const fb = $("imFb");
+    if (fb) fb.textContent = msg;
+    const im = $("imInp");
+    if (im) { try { im.focus(); im.select(); } catch (e) {} }
+  }
 }
 /* ===== 揭答案之后的追问 =====
    点「答案」＝ 不会。但"不会"有两种：一种是我根本看不出这个框指哪个东西，
