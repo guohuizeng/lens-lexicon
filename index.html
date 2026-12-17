@@ -251,15 +251,17 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
 .tap-toggle[aria-pressed="true"] .sw{background:var(--accent)}
 .tap-toggle[aria-pressed="true"] .sw::after{transform:translateX(10px)}
 .tap-note{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.04em;color:var(--ink-3)}
-/* 这张图是什么：上传后问一次，答案写进两路 prompt。
-   同一个东西在不同场景里叫法不一样（摊位上叫 tray 不叫 plate），
-   不告诉它这是哪儿，它就按「一般照片」凑一套词，动作和形容最容易跑偏。
-   放在照片信息下面、点图查词上面——它是对这张图的注解，不是工具开关。 */
-.scene-row{display:flex;align-items:flex-start;gap:9px;padding:11px 0 0;flex-wrap:wrap}
-.scene-row > .scene-k{padding-top:5px;flex:0 0 auto}
-.scene-k{font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.14em;
-  text-transform:uppercase;color:var(--ink-3)}
-.scene-tags{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+/* 这张图是什么：识别完之后的一行注解，点开才能改。
+   为什么不做成识别前必答：实测过，把场景告诉它和不告诉它，出词质量没有可测差别
+   （治好「steaming sweet potatoes」这类编造的是提示词里的判据和回来对账，不是场景）。
+   所以它只是个修正开关：默认收成一行小字，你发现词不对了，点一下换个地方，重新认一遍。 */
+.scene-row{display:flex;align-items:center;gap:8px;padding:9px 0 0;flex-wrap:wrap;min-width:0}
+.scene-cur{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.04em;
+  color:var(--ink-3);background:none;border:0;border-bottom:1px dashed transparent;
+  padding:0 0 2px;cursor:pointer;text-align:left;transition:.16s}
+.scene-cur:hover{color:var(--ink);border-bottom-color:var(--line)}
+.scene-cur.set{color:var(--ink-2)}
+.scene-tags{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 100%;min-width:0;padding-top:6px}
 .scene-tag{display:inline-flex;align-items:center;cursor:pointer;
   font-family:"IBM Plex Mono",Consolas,monospace;font-size:10.5px;letter-spacing:.03em;
   color:var(--ink-2);background:none;border:1px solid var(--line);border-radius:999px;
@@ -729,11 +731,11 @@ body.is-sentence #quizBar{display:none!important}
       <div id="capRight">0 个物体<i class="dot"></i>0 个词</div>
     </div>
 
-    <!-- 这张图拍的是什么：先问一句，再让它去认。
-         答案会写进「东西」和「动作·形容」两路的提示词，同一堆东西在摊位、厨房、街道里叫法不一样。 -->
+    <!-- 这张图拍的是什么：不像默认显示一排标签，而是收成一行小字，点开才展开。
+         它是对这张图的注解，不是流程里的一道关；改它会重跑识别。 -->
     <div class="scene-row" id="sceneRow" hidden>
-      <span class="scene-k">这张图</span>
-      <span class="scene-tags" id="sceneTags"></span>
+      <button class="scene-cur" id="sceneCur" type="button">这张图 · 未指定</button>
+      <span class="scene-tags" id="sceneTags" hidden></span>
     </div>
 
     <div class="tap-row" id="tapRow" hidden>
@@ -1141,17 +1143,19 @@ function loadPlace(){
 function savePlace(o){
   try { localStorage.setItem(PLACE_KEY, JSON.stringify(o)); } catch (e) {}
 }
-/* 把场景标签画出来：当前选中的那个是朱红实边，其余是灰边 */
+/* 一行小字 + 展开才有的标签。收起态只占一行，不抢照片的注意力。 */
 function renderPlaces(){
-  const row = $("sceneRow"), box = $("sceneTags");
-  if (!row || !box) return;
+  const row = $("sceneRow"), box = $("sceneTags"), cur = $("sceneCur");
+  if (!row || !box || !cur) return;
   if (!state.img || state.mode !== "cloud") { row.hidden = true; return; }
   row.hidden = false;
-  box.innerHTML = "";
   const now = state.place || null;
-  // 还没说过这是哪儿：标题换成问句，提示这一排是可以点一下的
-  const kEl = row.querySelector(".scene-k");
-  if (kEl) kEl.textContent = now ? "这张图" : "这张图是？";
+  cur.textContent = now ? ("这张图 · " + now.zh + "　改") : "这张图 · 未指定　点这里";
+  cur.classList.toggle("set", !!now);
+  cur.title = now ? "点一下换一个场景，会重新识别" : "告诉它这是哪儿，词的叫法会更准";
+  box.hidden = !state.placeOpen;
+  if (!state.placeOpen) { box.innerHTML = ""; return; }
+  box.innerHTML = "";
   PLACES.forEach(function (p) {
     const b = document.createElement("button");
     b.className = "scene-tag";
@@ -1186,6 +1190,16 @@ function renderPlaces(){
   });
   box.appendChild(more);
 }
+/* 收起态那一行是开关：点开才看得到标签，选完自动收回去 */
+function bindSceneCur(){
+  const cur = $("sceneCur");
+  if (!cur || cur.__bound) return;
+  cur.__bound = true;
+  cur.addEventListener("click", function () {
+    state.placeOpen = !state.placeOpen;
+    renderPlaces();
+  });
+}
 /* 换了个场景：记下来，然后整批重新认。
    已经答到一半的进度不保留——词的编号会全变，留着只会对不上。 */
 let placeSeq = 0;
@@ -1193,6 +1207,7 @@ function pickPlace(p){
   if (!p || !p.zh) return;
   if (state.place && state.place.zh === p.zh) return;
   state.place = p;
+  state.placeOpen = false;      // 选完把标签收回去，只留那一行
   savePlace(p);
   renderPlaces();
   if (!state.img || state.mode !== "cloud") return;
@@ -1218,7 +1233,8 @@ const state = {
   img: null,
   objectUrl: null,
   scene: "objects",        // objects 东西 / actions 动作 / adjectives 形容 / sentence 说一句
-  place: null,             // 这张图是什么场景 {k,zh,en}，上传后问一次，写进两路提示词
+  place: null,             // 这张图是什么场景 {k,zh,en}，写进两路提示词；null = 不写
+  placeOpen: false,        // 场景标签是否展开（默认收起，只留一行小字）
   raw: [],
   boxes: [],
   allBoxes: [],            // 一次识别拿到的全套（名词 + 动作 + 形容），切档时本地筛
@@ -2756,8 +2772,15 @@ async function cloudRecognize(img, urlHint){
       document.title = "ERR " + String((err && err.message) || err);
     }
     setMode("local", true, true);
-    showNotice("<b>云端这一步没成功，先用本机检测顶上。</b>原因：" + esc(String((err && err.message) || err)) +
-      "。<br>云端模式要先双击目录里的「启动.bat」把本地代理开起来，再打开它给的网址。");
+    /* 失败分两种：连不上代理，和连上了但模型这次没给出东西。
+       以前一律提示"去双击启动.bat"，服务明明开着的时候这句话会把人带偏。 */
+    const msg = String((err && err.message) || err);
+    const noService = /CLOUD|Failed to fetch|NetworkError|ECONN|connect|HTTP 5/i.test(msg);
+    showNotice(noService
+      ? "<b>连不上本地代理，先用本机检测顶上。</b>原因：" + esc(msg) +
+        "。<br>云端模式要先双击目录里的「启动.bat」把本地代理开起来，再打开它给的网址。"
+      : "<b>这一次云端没给出可用的词，先用本机检测顶上。</b>原因：" + esc(msg) +
+        "。<br>多半是这一次请求失败或图偏糊，点「换一张」再来一次通常就好。");
     return false;
   }
 }
@@ -4881,6 +4904,7 @@ ovClose.addEventListener("click", function () { hideOverlay(); });
 /* ---------- 14. 启动 ---------- */
 loadSaved();
 state.place = loadPlace();
+bindSceneCur();
 /* ?place=stall 直接指定场景，用来对比「有没有这句话」的差别 */
 (function () {
   const pq = new URLSearchParams(location.search).get("place");
@@ -4888,6 +4912,8 @@ state.place = loadPlace();
   const hit = PLACES.filter(function (p) { return p.k === pq; })[0];
   state.place = hit || { k: "custom", zh: pq, en: "" };
 })();
+/* ?popen=1 让场景标签一开始就是展开的，方便截图核对排版 */
+if (new URLSearchParams(location.search).get("popen") === "1") state.placeOpen = true;
 renderEntries();
 renderSteps();
 
