@@ -1,0 +1,17 @@
+{
+  "name": "镜头词条 · Lens Lexicon",
+  "short_name": "镜头词条",
+  "description": "拍一张照片，把身边的东西叫出英文名",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E6E4DB",
+  "theme_color": "#E6E4DB",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -20,3 +20,5 @@ _shot.html
 thumbs.db
 .DS_Store
 desktop.ini
+# 跨域探针（一次性验证用）
+_probe*.html

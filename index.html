@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#E6E4DB">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="镜头词条">
+<meta name="mobile-web-app-capable" content="yes">
 <title>镜头词条 · LENS LEXICON</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+SC:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Charis+SIL:ital,wght@0,400;0,700;1,400&display=swap">
 <style>
 /* ===== 设计变量 ===== */
@@ -182,6 +187,8 @@ body{padding-bottom:96px}
   margin-top:12px;padding:13px 16px;border:1px solid var(--rule);background:rgba(255,255,255,.42);
   display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;
 }
+/* 手机抽屉顶部那条（标题 + 完成）桌面上不需要 */
+.set-head{display:none}
 .set-row{display:flex;align-items:center;gap:11px}
 .set-label{font-family:"IBM Plex Mono",Consolas,monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
 .set-label b{color:var(--ink);font-weight:500}
@@ -236,6 +243,21 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
 }
 .pill.ok{color:#3A6B3A;border-color:#3A6B3A}
 .pill.bad{color:var(--accent);border-color:var(--accent)}
+/* 模型服务：key 是用户自己的，输入框得看得见，也得能竖着排在手机上 */
+.set-row.set-api{flex-direction:column;align-items:stretch;gap:7px;width:100%}
+.api-sel,.api-in{
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:11px;padding:7px 9px;
+  border:1px solid var(--rule-strong);background:var(--paper);color:var(--ink);
+  border-radius:0;appearance:none;-webkit-appearance:none;letter-spacing:.02em;width:100%
+}
+.api-sel{cursor:pointer}
+.api-in::placeholder{color:var(--ink-3);opacity:.8}
+.api-sel:focus,.api-in:focus{outline:none;border-color:var(--accent)}
+.api-note{line-height:1.65}
+.api-note b{color:var(--accent);font-weight:500}
+.api-note.ok{color:#3A6B3A}
+.api-acts{display:flex;gap:8px}
+.api-acts .pill{flex:1 1 0;justify-content:center;align-self:auto;padding:7px 0}
 .lan-hint{margin-top:7px;font-size:10px;letter-spacing:.02em;color:var(--ink-2)}
 .lan-hint b{color:var(--accent);font-family:"IBM Plex Mono",Consolas,monospace;font-weight:500}
 /* 空态里直接把手机地址摆出来，点一下复制 */
@@ -665,6 +687,29 @@ body.is-sentence #quizBar{display:none!important}
   /* 双击编号记一笔的入口在触屏上要靠双击，别让浏览器把它当缩放 */
   #canvas{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .btn,.tb-btn,.step,.qb-btn,.qcheck,.qpeek,.scene-cur{-webkit-tap-highlight-color:transparent}
+  /* 设置面板在手机上做成整屏抽屉：不挤照片，也不跟词条抢高度。
+     原来的 .settings 是横向 flex-wrap，塞进窄屏会变成一堆竖排的碎块。 */
+  .settings{
+    position:fixed;left:0;right:0;top:0;bottom:0;z-index:70;margin:0;border:0;
+    background:var(--paper);overflow-y:auto;-webkit-overflow-scrolling:touch;
+    flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:16px;
+    padding:calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))
+  }
+  .settings .set-row{width:100%;flex-wrap:wrap;gap:9px;align-items:center}
+  .settings .set-row.set-api{align-items:stretch}
+  /* 手机上面板铺满全屏，底部工具条被盖住，必须给个明确的出口 */
+  .set-head{display:flex;align-items:center;justify-content:space-between;
+    padding-bottom:10px;border-bottom:1px solid var(--rule-strong)}
+  .set-head-t{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;
+    letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+  .set-close{font-family:"Noto Serif SC",serif;font-size:12px;padding:7px 16px;
+    border:1px solid var(--ink);background:var(--ink);color:var(--paper-2);cursor:pointer}
+  .settings .set-label{width:100%;font-size:9px;letter-spacing:.16em}
+  .settings input[type=range]{flex:1 1 auto;width:auto;min-width:110px}
+  .settings .set-note{font-size:10.5px}
+  /* 提示条在窄屏别再被挤成一条竖线 */
+  .notice{position:relative;left:auto;right:auto;bottom:auto;width:auto;margin:10px 14px 0;
+    max-width:none;font-size:11px;line-height:1.65}
 }
 *[hidden]{display:none!important}
 </style>
@@ -729,6 +774,27 @@ body.is-sentence #quizBar{display:none!important}
     </div>
 
     <div class="settings" id="settingsPanel" hidden>
+      <div class="set-head">
+        <span class="set-head-t">设置</span>
+        <button class="set-close" id="setClose" type="button">完成</button>
+      </div>
+      <div class="set-row set-api">
+        <div class="set-label">模型服务</div>
+        <select class="api-sel" id="apiProvider">
+          <option value="silicon">硅基流动 · 网页直连</option>
+          <option value="dashscope">阿里百炼 · 网页直连</option>
+          <option value="proxy">自己的代理 · 智谱走这条</option>
+        </select>
+        <input class="api-in" id="apiKey" type="password" placeholder="粘贴你自己的 API Key"
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input class="api-in" id="apiBase" type="text" placeholder="代理地址，例如 http://192.168.1.8:8787"
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" hidden>
+        <div class="set-note api-note" id="apiNote"></div>
+        <div class="api-acts">
+          <button class="pill" id="apiSave" type="button">保存</button>
+          <button class="pill" id="apiTest" type="button">测一下</button>
+        </div>
+      </div>
       <div class="set-row">
         <div class="set-label">识别方式</div>
         <div class="seg" id="modeSeg">
@@ -1097,6 +1163,64 @@ const SAVED_KEY = "lens-lexicon.saved.v1";
 const MODE_KEY = "lens-lexicon.mode.v1";
 /* 云端命名：走本地代理（server.py）转发到视觉模型，避开浏览器跨域 */
 const CLOUD_BASE = (location.protocol === "http:" || location.protocol === "https:") ? "" : "http://127.0.0.1:8787";
+
+/* ===== 模型服务：谁的 key 谁自己填 =====
+   「网页直连」这条路要求服务商放行跨域，实测结果：
+     硅基流动   Access-Control-Allow-Origin: *
+     阿里百炼   Access-Control-Allow-Origin: *
+     智谱      不回这个头 → 从浏览器直接调一定失败，只能挂一层代理
+   所以分三档：两个能直连的 + 一个「自己的代理」（想用智谱就走这条）。 */
+const PROVIDERS = {
+  silicon: {
+    label: "硅基流动",
+    base: "https://api.siliconflow.cn/v1",
+    model: "Qwen/Qwen2.5-VL-72B-Instruct",
+    direct: true,
+    tip: "注册送额度，按量算很便宜"
+  },
+  dashscope: {
+    label: "阿里百炼",
+    base: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen-vl-max",
+    direct: true,
+    tip: "国内最稳，新用户有免费额度"
+  },
+  proxy: {
+    label: "自己的代理",
+    base: "",
+    model: "glm-4.5v",
+    direct: false,
+    tip: "智谱只能走这条：填跑 server.py 的地址，本机留空就行"
+  }
+};
+const API_STORE = "lens-lexicon.api.v1";
+const apiCfg = { provider: "silicon", key: "", base: "", model: "" };
+
+function loadApiCfg(){
+  try {
+    const raw = localStorage.getItem(API_STORE);
+    if (raw) Object.assign(apiCfg, JSON.parse(raw));
+  } catch (e) {}
+  if (!PROVIDERS[apiCfg.provider]) apiCfg.provider = "silicon";
+  return apiCfg;
+}
+function saveApiCfg(){
+  try { localStorage.setItem(API_STORE, JSON.stringify(apiCfg)); } catch (e) {}
+}
+function apiProvider(){ return PROVIDERS[apiCfg.provider] || PROVIDERS.silicon; }
+function apiIsDirect(){ return !!apiProvider().direct; }
+function apiBaseUrl(){
+  const b = (apiCfg.base || apiProvider().base || "").trim();
+  if (!b) return CLOUD_BASE;
+  return b.replace(/\/+$/, "");
+}
+function apiModelName(){ return (apiCfg.model || apiProvider().model || "").trim(); }
+/* 直连时没 key 等于什么都干不了，界面上要拦住并把人引到设置里 */
+function apiReady(){
+  if (!apiIsDirect()) return true;
+  return !!(apiCfg.key && apiCfg.key.trim());
+}
+loadApiCfg();
 const CLOUD_PROMPT = [
   "这是一张日常照片，我在给英语学习者做标注，请他学会身边每样东西的英文名。",
   "任务：找出画面里所有能叫出名字的东西，14–18 个，宁多勿少。大件（楼、车、桌、人）和容易被忽略的小件（杯子、盖子、勺子、插座、塑料袋、招牌上的字、挂着的毛巾）都要。",
@@ -1531,6 +1655,12 @@ function imgToDataUrl(img, maxSide, q){
 }
 
 async function pingCloud(){
+  // 直连模式没有「服务端」，能不能用只取决于 key 填了没有
+  if (apiIsDirect()) {
+    state.cloudOk = apiReady();
+    state.cloudNote = apiProvider().label + " · " + (apiModelName() || "未选模型");
+    return state.cloudOk;
+  }
   try {
     const r = await fetch(CLOUD_BASE + "/api/ping", { cache: "no-store" });
     if (!r.ok) { state.cloudOk = false; return false; }
@@ -1730,8 +1860,54 @@ function parseSceneResp(txt){
   return { scene: "", items: parseCloudJSON(txt) };
 }
 
+/* 直连：浏览器自己把照片发给服务商。三家都是 OpenAI 兼容格式，一个函数覆盖 */
+async function fetchNameDirect(image, prompt){
+  const base = apiBaseUrl();
+  const body = {
+    model: apiModelName(),
+    messages: [{
+      role: "user",
+      content: [
+        { type: "image_url", image_url: { url: image } },
+        { type: "text", text: prompt }
+      ]
+    }],
+    temperature: 0.1,
+    max_tokens: 2000
+  };
+  const r = await fetch(base + "/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + (apiCfg.key || "").trim()
+    },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(function () { return {}; });
+  if (!r.ok) {
+    const msg = (j.error && (j.error.message || j.error.code)) || j.message || ("HTTP " + r.status);
+    throw new Error(msg);
+  }
+  const c = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) return c.map(function (x) { return x.text || ""; }).join("");
+  return "";
+}
+
 /* 发一次请求，只要文本回来 */
 async function fetchNameText(image, prompt){
+  if (apiIsDirect()) {
+    if (!apiReady()) throw new Error("还没填 API Key");
+    let lastErrD = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { return await fetchNameDirect(image, prompt); }
+      catch (err) {
+        lastErrD = err;
+        await new Promise(function (r) { setTimeout(r, 900); });
+      }
+    }
+    throw lastErrD || new Error("DIRECT");
+  }
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -2486,6 +2662,17 @@ function setMode(mode, silent, noSave){
 function updateCloudUI(){
   const el = $("cloudState");
   if (!el) return;
+  // 直连模式没有「服务端」，状态就是 key 填没填
+  if (apiIsDirect()) {
+    if (apiReady()) {
+      el.textContent = "直连 · " + apiProvider().label;
+      el.className = "pill ok";
+    } else {
+      el.textContent = "缺 API Key · 去设置";
+      el.className = "pill bad";
+    }
+    return;
+  }
   if (state.cloudOk === true) {
     el.textContent = "云端已连接 · " + (state.cloudNote || "");
     el.className = "pill ok";
@@ -3087,6 +3274,8 @@ function schedulePrefetch(){
 
 async function prefetchDicts(words){
   try {
+    // 直连模式没有批量接口，干脆不预取：点开哪个查哪个，省流量也省次数
+    if (apiIsDirect()) return;
     const r = await fetch(CLOUD_BASE + "/api/dict-batch?words=" + encodeURIComponent(words.slice(0, 30).join(",")));
     if (!r.ok) return;
     const j = await r.json();
@@ -3266,11 +3455,10 @@ function drawFocusLoupe(cw, ch){
     if (d > far) { far = d; pos = p; }
   });
 
-  const aspect = (iw - 2) / Math.max(1, ih - header - 2);
-  const boxW = Math.max(1, (b.box.xmax - b.box.xmin) / 100 * cw);
-  const boxH = Math.max(1, (b.box.ymax - b.box.ymin) / 100 * ch);
-  // 至少放大约 2.4 倍；目标框很大时按框大小取景，避免把主体裁掉。
-  let cropW = Math.min(cw, Math.max(cw * 0.16, boxW * 1.55, boxH * aspect * 1.55));
+  const viewW = iw - 2, viewH = ih - header - 2;
+  const aspect = viewW / Math.max(1, viewH);
+  // 固定约 2.5 倍放大；模型框可能大到包住整只托盘，不能用框大小决定放大倍率。
+  let cropW = Math.min(cw, viewW / 2.5);
   let cropH = cropW / aspect;
   if (cropH > ch) { cropH = ch; cropW = cropH * aspect; }
   let sx = ax - cropW / 2, sy = ay - cropH / 2;
@@ -3963,6 +4151,40 @@ function posLabel(p){
   return POS_MAP[k] || k || "noun";
 }
 
+/* 直连模式没有本地代理，释义改走 dictionaryapi.dev：
+   免费、放行跨域（实测 Access-Control-Allow-Origin: *）、带音标和例句。
+   它给的是纯英文释义，正好合 think-in-English 的路子。 */
+async function fetchDictDirect(word){
+  const w = String(word || "").trim();
+  if (!w) return { word: "", found: false, meanings: [] };
+  const r = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(w));
+  if (r.status === 404) return { word: w, found: false, meanings: [] };
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const arr = await r.json().catch(function () { return null; });
+  const first = Array.isArray(arr) ? arr[0] : null;
+  if (!first) return { word: w, found: false, meanings: [] };
+  let ipa = first.phonetic || "", audio = "";
+  (first.phonetics || []).forEach(function (p) {
+    if (!ipa && p.text) ipa = p.text;
+    if (!audio && p.audio) audio = p.audio;
+  });
+  const meanings = [];
+  (first.meanings || []).forEach(function (m) {
+    const defs = (m.definitions || []).slice(0, 3).map(function (d) {
+      return { def: d.definition || "", eg: d.example || "" };
+    }).filter(function (d) { return d.def; });
+    if (defs.length) meanings.push({ pos: m.partOfSpeech || "", defs: defs });
+  });
+  return {
+    word: first.word || w,
+    found: meanings.length > 0,
+    ipa: ipa,
+    audio: audio,
+    meanings: meanings,
+    source: "dictionaryapi.dev"
+  };
+}
+
 function dictHTML(word, data){
   let html = '<div class="ed-head"><span class="ed-kicker">English definition</span>' +
     (data && data.source ? '<span class="ed-src">' + esc(data.source) + '</span>' : '') +
@@ -4009,10 +4231,16 @@ async function loadDef(word){
     }
   }, 2500);
   try {
-    const r = await fetch(CLOUD_BASE + "/api/dict?word=" + encodeURIComponent(word));
-    const j = await r.json().catch(function () { return {}; });
-    if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
-    if (j.error !== "network") { dictStore[k] = j; dictPersist(); }
+    let j;
+    if (apiIsDirect()) {
+      j = await fetchDictDirect(word);
+      if (j && j.found !== false) { dictStore[k] = j; dictPersist(); }
+    } else {
+      const r = await fetch(CLOUD_BASE + "/api/dict?word=" + encodeURIComponent(word));
+      j = await r.json().catch(function () { return {}; });
+      if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+      if (j.error !== "network") { dictStore[k] = j; dictPersist(); }
+    }
     const cur = findPanel(word);
     if (cur) cur.innerHTML = dictHTML(word, j);
   } catch (err) {
@@ -5110,6 +5338,16 @@ $("btnSettings").addEventListener("click", function () {
   p.hidden = !open;
   this.setAttribute("aria-expanded", open ? "true" : "false");
 });
+/* 手机抽屉的「完成」：面板铺满全屏，没有这个按钮就出不去 */
+(function () {
+  const c = $("setClose");
+  if (!c) return;
+  c.addEventListener("click", function () {
+    $("settingsPanel").hidden = true;
+    const b = $("btnSettings");
+    if (b) b.setAttribute("aria-expanded", "false");
+  });
+})();
 
 $("cloudState").addEventListener("click", async function () {
   if (state.busy) return;
@@ -5122,7 +5360,11 @@ $("cloudState").addEventListener("click", async function () {
     setMode("cloud", false);
     showNotice("<b>云端已连接。</b>现在是完整版，重新传一张照片试试。");
   } else {
-    showNotice("<b>还是没连上。</b>先双击目录里的「启动.bat」，等黑窗口里出现地址再回来点一次。");
+    if (apiIsDirect()) {
+      showNotice("<b>还没有 key。</b>点右下角「设置」→「模型服务」，选一家，把你自己申请到的 key 粘进去。");
+    } else {
+      showNotice("<b>还是没连上。</b>先双击目录里的「启动.bat」，等黑窗口里出现地址再回来点一次。");
+    }
   }
 });
 
@@ -5137,9 +5379,15 @@ $("cloudState").addEventListener("click", async function () {
   const ok = await pingCloud();
   updateCloudUI();
   if (!ok) {
-    showNotice("<b>云端没连上，这一版只能识别 80 类常见物品。</b>" +
-      "要用完整的云端命名，双击这个目录里的「启动.bat」，等浏览器自动打开 http://127.0.0.1:8787/ 再上传照片。" +
-      "<br>服务其实开着的话，点上面那个「云端未连接 · 点这里重试」就行。");
+    if (apiIsDirect()) {
+      showNotice("<b>还没填 API Key，现在只能认 80 类常见物品。</b>" +
+        "点右下角「设置」，在「模型服务」里选一家（硅基流动或阿里百炼），把你自己申请到的 key 粘进去，再点「测一下」。" +
+        "<br>key 只存在这台设备的浏览器里，不会发到别处。");
+    } else {
+      showNotice("<b>云端没连上，这一版只能识别 80 类常见物品。</b>" +
+        "要用完整的云端命名，双击这个目录里的「启动.bat」，等浏览器自动打开 http://127.0.0.1:8787/ 再上传照片。" +
+        "<br>服务其实开着的话，点上面那个「云端未连接 · 点这里重试」就行。");
+    }
   }
   setMode(ok ? saved : "local", true, !ok);
   // 上次停在「动作 / 形容」，这次回来接着用（云端没连上就退回「东西」）
@@ -5197,6 +5445,115 @@ document.fonts.ready.then(function () { if (state.img) draw(); });
     try { localStorage.setItem(KEY, open ? "1" : "0"); } catch (e) {}
   });
 })();
+
+/* ===== 模型服务：选服务商、填自己的 key ===== */
+async function testApi(){
+  const base = apiBaseUrl();
+  if (!apiIsDirect()) {
+    const r = await fetch(base + "/api/ping", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json().catch(function () { return {}; });
+    if (!j.ok) throw new Error("代理没就绪");
+    return "代理在线，模型 " + (j.model || "未知");
+  }
+  if (!apiReady()) throw new Error("还没填 key");
+  const r = await fetch(base + "/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + (apiCfg.key || "").trim()
+    },
+    body: JSON.stringify({
+      model: apiModelName(),
+      messages: [{ role: "user", content: "ping" }],
+      max_tokens: 4
+    })
+  });
+  const j = await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error((j.error && (j.error.message || j.error.code)) || ("HTTP " + r.status));
+  return "模型 " + apiModelName() + " 回应正常";
+}
+
+(function () {
+  const sel = $("apiProvider"), keyIn = $("apiKey"), baseIn = $("apiBase"),
+        note = $("apiNote"), btnSave = $("apiSave"), btnTest = $("apiTest");
+  if (!sel || !keyIn) return;
+
+  function paint(){
+    const p = apiProvider();
+    sel.value = apiCfg.provider;
+    if (document.activeElement !== keyIn) keyIn.value = apiCfg.key || "";
+    if (document.activeElement !== baseIn) baseIn.value = apiCfg.base || "";
+    keyIn.hidden = !p.direct;
+    baseIn.hidden = p.direct;
+    note.className = "set-note api-note";
+    if (p.direct) {
+      note.innerHTML = p.tip + "。key 只存在这台设备的浏览器里，不会发给任何人。<br>" +
+        "当前模型 <b>" + esc(apiModelName()) + "</b>";
+    } else {
+      note.innerHTML = p.tip + "。<br>智谱的接口不给网页直连，所以这条路必须有台机器转发。";
+    }
+    const st = $("cloudState");
+    if (st) {
+      if (apiIsDirect()) {
+        st.textContent = apiReady() ? "已填 key" : "缺 key";
+        st.className = "pill" + (apiReady() ? " ok" : " bad");
+      }
+    }
+  }
+
+  function commit(){
+    apiCfg.key = keyIn.value.trim();
+    if (!apiProvider().direct) apiCfg.base = baseIn.value.trim();
+    saveApiCfg();
+    paint();
+    // 填好 key 之后要自己从「本机检测」切回云端，否则用户以为没生效
+    pingCloud().then(function (ok) {
+      updateCloudUI();
+      if (ok && state.mode !== "cloud") setMode("cloud", false);
+    });
+  }
+
+  sel.addEventListener("change", function () {
+    apiCfg.provider = sel.value;
+    apiCfg.base = "";
+    apiCfg.model = "";
+    saveApiCfg();
+    paint();
+    pingCloud().then(updateCloudUI);
+  });
+  btnSave.addEventListener("click", function () {
+    commit();
+    toast("已保存", 1600);
+  });
+  keyIn.addEventListener("change", commit);
+  baseIn.addEventListener("change", commit);
+
+  btnTest.addEventListener("click", async function () {
+    commit();
+    const old = btnTest.textContent;
+    btnTest.textContent = "测一下…";
+    try {
+      const msg = await testApi();
+      note.className = "set-note api-note ok";
+      note.innerHTML = "通了 —— " + esc(msg);
+    } catch (e) {
+      note.className = "set-note api-note";
+      note.innerHTML = "没通：<b>" + esc(String((e && e.message) || e)) +
+        "</b><br>先看 key 有没有粘全、账户里还有没有额度、模型名对不对。";
+    } finally {
+      btnTest.textContent = old;
+    }
+  });
+
+  paint();
+})();
+
+/* ?settings=1 直接把设置面板摊开（截图核排版、或者给人一条直达链接都用得上） */
+if (location.search.indexOf("settings=1") > -1) {
+  const sp = $("settingsPanel");
+  if (sp) sp.hidden = false;
+}
 </script>
 <script>
 /* 临时诊断：?diag=1 时把视口宽度和超宽元素写进 title，供 headless dump-dom 抓取 */
