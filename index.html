@@ -1181,7 +1181,7 @@ const PROVIDERS = {
   dashscope: {
     label: "阿里百炼",
     base: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model: "qwen-vl-max",
+    model: "qwen3-vl-plus",
     direct: true,
     tip: "国内最稳，新用户有免费额度"
   },
@@ -1285,12 +1285,12 @@ const PROMPT_NOUN = [
 
 const PROMPT_VERB_ADJ = [
   "这是一张日常照片，我在带英语学习者练「用英文说画面里在发生什么、它是什么样」。",
-  "任务：给出 6–8 条，每一条都必须带 kind 字段，kind 只能是 v 或 a。",
+  "任务：按这张图里真有的东西给，最多 6–8 条。先看一眼有没有人在做事——静物、桌面、空房间这类没有人的图，v 就该是 0 条，如实给 0，别拿「显示着文档」「放在书堆上」「挨着电脑」这种状态句冒充动作，那不是动作，是位置。每一条都必须带 kind 字段，kind 只能是 v 或 a。",
   "写每一条之前先问自己一句：这条我能用手在图上指出来吗？指不出来的，不要写。",
   "不许写要靠常识补充的东西：热、香、新鲜、刚出锅、干净、整齐、热闹——除非照片里能直接看见热气、水汽、污渍这类证据。托盘里平摆着的凉红薯不能写 steaming。",
   "只写照片定格这一秒正在发生的动作，不写他接下来可能做的事：人站在摊位前往下伸手、手里还空着，就写 reaching for，不要写 picking up。",
   "arranging、sorting、organizing、tidying、cleaning、wiping 这一类「整理」动词，除非能看见那个东西正在被搬动、被擦，否则一条都不要写。摊位前站着人，不等于他在整理摊位。",
-  "v（动作，3–4 条）：现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping the counter、holding a scraper。可以带一个画面里看得见的宾语，但必须是这只手或这件工具正贴着的那个东西：手在托盘上一块块摆，就写 arranging the tray；手离那个托盘很远，就不要把 tray 写进来。不要写 is / are，不要写成句子，不要带两个以上宾语。中文给动作的意思，2–4 个字。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
+  "v（动作，0–4 条，图里真没在发生的动作就一条都不给）：现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping the counter、holding a scraper。可以带一个画面里看得见的宾语，但必须是这只手或这件工具正贴着的那个东西：手在托盘上一块块摆，就写 arranging the tray；手离那个托盘很远，就不要把 tray 写进来。不要写 is / are，不要写成句子，不要带两个以上宾语。中文给动作的意思，2–4 个字。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
   "a（形容，3–4 条）：写成「形容词 + 名词」：shiny counter、stacked bowls、wrapped corn。只写三种看得见的状态：被包着、叠着、盖着（wrapped、stacked、covered），表面反光或潮湿（shiny、wet、greasy），颜色。不写温度、气味、评价，不写 marbled 这类学习用不上的词。颜色和材质最多各一条。不要 beautiful / nice 这类空词。中文 2–5 个字。",
   "每条都要带一个 why 字段：一句中文，说你凭什么这么写，只写你眼睛看见的东西（比如「他的手正捏着一块炸物」「玉米外面套着透明袋」）。凑不出这句证据的，这一条就不要报。",
   "反面例子：一个人在托盘上挑炸物，托盘没被搬动也没被整理，这时候写 arranging the tray 就是错的——托盘没动，他只是伸手去拿，应该写 reaching for the pastries。",
@@ -3438,10 +3438,13 @@ function drawFocusLoupe(cw, ch){
 
   const anchor = b.anchor || { x: (b.box.xmin + b.box.xmax) / 2, y: (b.box.ymin + b.box.ymax) / 2 };
   const ax = anchor.x / 100 * cw, ay = anchor.y / 100 * ch;
-  const iw = Math.min(224, Math.max(112, cw * 0.34));
-  const ih = Math.min(184, Math.max(104, ch * 0.30));
-  const header = Math.max(24, Math.round(ih * 0.19));
-  const margin = Math.max(8, Math.round(cw * 0.018));
+  const pixelScale = cw / Math.max(1, canvas.clientWidth || cw);
+  const displayW = Math.max(96, Math.min(220, (canvas.clientWidth || cw) * 0.42));
+  const displayH = Math.max(84, Math.min(168, (canvas.clientWidth || cw) * 0.34));
+  const iw = displayW * pixelScale;
+  const ih = displayH * pixelScale;
+  const header = Math.max(22 * pixelScale, Math.round(ih * 0.19));
+  const margin = Math.max(6 * pixelScale, Math.round((canvas.clientWidth || cw) * 0.018 * pixelScale));
   const corners = [
     { x: margin, y: margin },
     { x: cw - iw - margin, y: margin },
