@@ -410,6 +410,9 @@ c36fb08  修五处：错题入口、追问、词认错了、解锁提示、只�
 所以手机端不是"把桌面缩一缩"，是主场景。
 
 ### 怎么用（给他自己的操作步骤）
+
+> ⚠️ **这段是旧方案，已被第十二节取代。** 下面是"电脑开服务 + 同 WiFi"那套，只作为本地开发/没有网络时的退路保留。他真正日常用的是 `https://guohuizeng.github.io/lens-lexicon/`，不需要电脑、不需要同一个 WiFi。
+
 1. 电脑上双击 `启动.bat`，页面打开后，空态选图按钮下面会显示一行：`手机打开 172.22.163.30:8787　点一下复制`
 2. 手机连**同一个 WiFi**，浏览器地址栏输 `172.22.163.30:8787`（或从电脑上复制）
 3. 页面上点「相册 / 拍照」，选完自动识别，跟电脑上一样答题
@@ -456,7 +459,100 @@ c36fb08  修五处：错题入口、追问、词认错了、解锁提示、只�
 
 ---
 
-## 十二、未决问题（等他拍板）
+## 十二、从局域网到真应用：GitHub Pages + 自己填 key（2026-12-17）
+
+### 为什么要改
+
+他原话：「手机端不就是一个网页吗，我要的是一个应用能做到吗，而且还要什么同一个 wifi，还要电脑在旁边才能使用？？？限制这么多我咋用啊？」
+
+一句话总结：**之前那套（电脑开服务 + 同 WiFi + 防火墙放行）是架构选错，不是手机的限制**。要能真正随拍随用，页面必须有一个公网地址。
+
+### 实测出来的硬约束（别推翻，这些是跑出来的，不是猜的）
+
+| 服务 | 浏览器直连 | 证据 |
+|---|---|---|
+| 智谱 `open.bigmodel.cn` | ❌ 不行 | 响应里**没有** `Access-Control-Allow-Origin`，浏览器直接拦 |
+| 硅基流动 `api.siliconflow.cn` | ✅ 可以 | OPTIONS 回 `access-control-allow-origin: *`；假 key 实测回 `401 {"code":30014,"Token is invalid."}`（说明请求真的发出去了） |
+| 阿里百炼 `dashscope.aliyuncs.com/compatible-mode/v1` | ✅ 可以 | 同上；假 key 回 `401 Incorrect API key provided` |
+| `api.dictionaryapi.dev` | ✅ 可以 | 查音标/释义/发音，`access-control-allow-origin: *` |
+
+**关键认知**（跟他解释过，他一度以为"用我自己的 key 是不是就能连智谱"）：CORS 是**服务端开门**，跟 key 是谁的无关。智谱不给任何网页开门，他自己注册的 key 一样被拦。所以他"让大家填自己的 key"这个产品思路完全成立，但**只能选硅基流动或阿里百炼**，智谱只能留在本地代理里。
+
+### 现在的架构
+
+纯静态单文件前端，**没有任何后端**：
+
+- 页面托管在 GitHub Pages（HTTPS，公网可访问）
+- 用户在设置里选服务商、填自己的 key
+- 浏览器直接 `fetch` 服务商的 OpenAI 兼容接口
+- key 只存在这台设备的 `localStorage`（键 `lens-lexicon.api.v1`），不上传、不经过任何中间服务器
+- 他自己手机测试时用的 key 和将来别人用的 key 完全隔离 —— 每个人花自己的额度
+
+### 代码里的关键位置（改之前读这里）
+
+- `PROVIDERS`：三档服务商定义（`silicon` / `dashscope` / `proxy`），位置在 `const CLOUD_BASE` 附近
+- `apiCfg` + `loadApiCfg()` / `saveApiCfg()` / `apiReady()` / `apiBaseUrl()` / `apiModelName()`
+- `fetchNameDirect()`：直连版识别请求，OpenAI 兼容格式，`temperature:0.1`，`max_tokens:2000`
+- `fetchNameText()`：分流器 —— 直连走 `fetchNameDirect`（2 次重试），否则走旧的 `/api/name`
+- `fetchDictDirect()`：查 `api.dictionaryapi.dev`，归一成和原来一样的 `{word, found, ipa, audio, meanings}`
+- `prefetchDicts()`：直连模式下直接 return（那个服务没有批量接口）
+- `pingCloud()` / `updateCloudUI()` / `testApi()`：直连模式不探测本机服务，只判断 key 在不在
+
+`proxy` 这一档保留着，是为了本地开发（`server.py` + 智谱）不废掉。
+
+### 部署到 GitHub Pages 的完整步骤（已做完，留作复现）
+
+1. 仓库 `guohuizeng/lens-lexicon` 从 private 改 public（Settings → 页面最底 Danger Zone → Change visibility → 三步确认 → **要重新输 GitHub 密码**）
+2. Settings → Pages → Source 选 `Deploy from a branch` → 分支 `main` / 目录 `/ (root)` → Save
+3. 等 1–2 分钟，地址是 `https://guohuizeng.github.io/lens-lexicon/`
+
+**操作坑（下次别浪费时间）**：
+
+- GitHub 那个 `Change visibility` 按钮**用普通 click 点不开**（React 菜单），要用 JS 直接 `document.getElementById('visibility_menu-button').click()`，菜单才出来
+- 确认弹窗是**三级**，每一级按钮都是同一个 id：`repo-visibility-proceed-button-public`
+- 最后一级会跳 `settings/set_visibility` 要求**重新验证身份（Sudo mode）**，必须用户本人输密码，Agent 做不了
+
+### 实测性能（决定了为什么必须加缓存）
+
+- 首页 275KB，gzip 后 87KB，`Cache-Control: max-age=600`
+- **国内访问 `guohuizeng.github.io` 每次 5–12 秒**（多次实测：9.4s / 5.4s / 10.3s / 12.3s），不是首次慢，是链路本身慢
+- 手机上每次点开都等十秒是不能忍的 → 所以加了 `sw.js` 做离线缓存
+
+### `sw.js` 的约定（改完 index.html 必须做的一件事）
+
+策略：同源 GET → **cache-first，命中立刻返回，同时后台静默拉新版**；跨域（API）一律放行、不拦截、不缓存。
+注册条件：`location.protocol === 'https:'` —— 本地 `http://127.0.0.1` 不注册，开发不受影响。
+缓存清单：`./`、`index.html`、`manifest.json`、`icon.svg`、`icon-180/192/512.png`。
+
+**改完 `index.html` 之后，一定要把 `sw.js` 里的 `VERSION` 从 `v1` 改成 `v2`（再 `v3`…）**，否则浏览器认为 sw.js 没变、不会重新拉 shell，用户手机上永远看旧版。这个坑很隐蔽，已经踩过一次：页面被 `max-age=600` 的旧缓存顶着，`document.querySelectorAll('script').length` 只有 2 个（新版应该是 3 个），差点误判成"注册代码没生效"。
+
+### 密钥安全（他反复强调过）
+
+- `key.txt`、`dict_cache.json` 从来没进过仓库：`git log --all --full-history -- key.txt dict_cache.json` 为空
+- 线上验证：`https://guohuizeng.github.io/lens-lexicon/key.txt` → **404**
+- `.git/hooks/pre-commit` 会拦 `key.txt`
+- **公开仓库意味着 `index.html` 里的提示词（`PROMPT_NOUN` / `PROMPT_VERB_ADJ` / `PROMPT_BOXES` / 四档出题词）和全部前端逻辑，任何人都能 F12 看到**。他表态：「先 A 吧，反正做的又不好，先公开没人会在意的」—— 接受这个代价，但这是他拍板的，不是你替他决定的
+- `server.py` 一并公开（含智谱 endpoint 和 prompt 结构），不含 key
+
+### 手机上怎么用（他真正会走的那条路）
+
+1. iPhone Safari 打开 `https://guohuizeng.github.io/lens-lexicon/`
+2. 分享 → 添加到主屏幕
+3. 从主屏图标进入（`display:standalone`，没有地址栏）
+4. 第一次进去点「设置」→ 模型服务选「硅基流动」→ 粘贴自己的 key → 保存 → 「测一下」
+5. 之后拍照 / 相册选图即可；第二次起走本地缓存，不再等链路
+
+**没验证的**：iPhone 上的实际观感（本机没有 iPhone）；`<input capture>` 能否直接调起相机；standalone 全屏下底部 `env(safe-area-inset-bottom)` 是否贴合。
+
+### 还没解决的
+
+- 用户还没注册硅基流动 / 百炼，**手上没有可用的 key**，所以「直连 + Qwen2.5-VL 的真实识别质量」**完全没验过** —— 这是现在最大的未知，也是接手后第一件该盯的事
+- 国内访问 GitHub Pages 慢（5–12 秒）。若他手机实测不可接受，备选是 Cloudflare Pages / Vercel（国内都不稳），真正的解法是国内 CDN + 已备案域名
+- `fetchDictDirect` 只验了 CORS 头，没在页面里真跑过一次释义渲染
+
+---
+
+## 十三、未决问题（等他拍板）
 
 1. 「词认错了」之后，那个词要不要当场灰掉 / 从图上撤掉？
 2. 答题时要不要直接给中文名（`tray → 托盘`）？给了难度降一档，但符合 think-in-English 的"先认物"。
@@ -466,7 +562,7 @@ c36fb08  修五处：错题入口、追问、词认错了、解锁提示、只�
 
 ---
 
-## 十三、如果要继续做，建议的下一步
+## 十四、如果要继续做，建议的下一步
 
 按性价比排：
 
@@ -478,10 +574,10 @@ c36fb08  修五处：错题入口、追问、词认错了、解锁提示、只�
 
 ---
 
-## 十四、一句话交接
+## 十五、一句话交接
 
-> 单文件前端 + 标准库 Python 代理，跑在 `127.0.0.1:8787`，靠智谱 `glm-4.5v` 认图、有道查释义，把一张照片变成"编号 + 词条 + 四步自测"。框架和交互已经很细，短板只有一个：**框不够准**。改之前先读第十节，那个比代码重要。
+> 单文件前端，托管在 `https://guohuizeng.github.io/lens-lexicon/`，用户自己填硅基流动/阿里百炼的 key，浏览器直连，没有任何后端。把一张照片变成"编号 + 词条 + 四步自测"。框架和交互已经很细，短板有两个：**框不够准**、**换 Qwen 之后的识别质量还没验过**。改之前先读第十节，那个比代码重要。
 
 ---
 
-*文档生成时间：2026-12-16 ｜ 对应 commit `fbdc958` ｜ 维护者：曾国辉*
+*文档生成时间：2026-12-16 ｜ 最后更新：2026-12-17 ｜ 对应 commit `ddc21b8` ｜ 维护者：曾国辉*
