@@ -114,6 +114,10 @@ body{padding-bottom:96px}
 .dz-title span{color:rgba(245,242,233,.55);display:block;font-size:13px;margin-top:7px;letter-spacing:.04em}
 .dz-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2px}
 .dz-note{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.1em;color:rgba(245,242,233,.42);line-height:1.8}
+.dz-guide{display:flex;gap:8px;width:min(440px,100%);text-align:left}
+.dz-guide>div{flex:1 1 0;border:1px solid rgba(245,242,233,.16);padding:9px 10px;background:rgba(245,242,233,.035)}
+.dz-guide b{display:block;color:rgba(245,242,233,.84);font-size:10px;letter-spacing:.08em;font-weight:500;margin-bottom:4px}
+.dz-guide span{display:block;color:rgba(245,242,233,.48);font-size:10px;line-height:1.6}
 .dz-sample{background:none;border:0;padding:0;color:rgba(245,242,233,.75);font-family:"IBM Plex Mono",Consolas,monospace;
   font-size:10.5px;letter-spacing:.1em;border-bottom:1px solid rgba(245,242,233,.35);cursor:pointer}
 .dz-sample:hover{color:var(--paper-2);border-color:var(--paper-2)}
@@ -515,6 +519,9 @@ body.is-sentence #quizBar{display:none!important}
   .dz-actions{flex-direction:row;gap:8px;width:100%;margin-top:6px}
   .dz-actions .btn{flex:1 1 0;justify-content:center;padding:12px 8px;font-size:10.5px;min-height:44px}
   .dz-note{display:none}
+  .dz-guide{width:100%;gap:6px;box-sizing:border-box}
+  .dz-guide>div{min-width:0;box-sizing:border-box;padding:8px 7px}
+  .dz-guide span{font-size:9.5px;line-height:1.45;overflow-wrap:anywhere}
   .dz-sample{font-size:10px;padding:6px 0}
 
   /* 词条区：全屏里唯一能滚的地方 */
@@ -761,6 +768,10 @@ body.is-sentence #quizBar{display:none!important}
           </button>
         </div>
         <div class="dz-note">支持 JPG / PNG / WebP，也可以直接 Ctrl+V 粘贴</div>
+        <div class="dz-guide" id="dzGuide">
+          <div><b>本机先试</b><span>设置里切到本机检测；不用 Key，先认常见物体</span></div>
+          <div><b>云端扩展</b><span>在设置里配置自己的服务 Key，识别更多细节</span></div>
+        </div>
         <div class="dz-lan" id="dzLan" hidden></div>
         <button class="dz-sample" id="btnSample">没有照片？先用一张示例试试</button>
       </div>
@@ -786,6 +797,8 @@ body.is-sentence #quizBar{display:none!important}
         <button class="im-peek" id="imPeek" type="button">看答案</button>
         <span class="im-prog" id="imProg">1 / 10</span>
       </div>
+      <span class="im-drag" id="imDrag">上下拖动标题行，可让开照片</span>
+      <div class="im-task" id="imTask">先看图，自己说出这个东西的英文</div>
       <input class="im-in" id="imInp" type="text" placeholder="想到什么就打进来"
              autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
              enterkeyhint="go" inputmode="text" aria-label="在照片下方直接输入这个词的英文">
@@ -1131,8 +1144,8 @@ button,input{caret-color:var(--accent)}
     width:100%;height:100%;max-width:none;max-height:none;
     object-fit:contain;display:block
   }
-  /* 空态还是原来那张卡片，别铺成一大块黑 */
-  .frame.is-empty{background:var(--paper);flex:0 1 auto;min-height:42dvh}
+  /* 空态保持深色相框，标题和使用说明才有足够对比度。 */
+  .frame.is-empty{background-color:#292B22;background-image:radial-gradient(rgba(245,242,233,.1) .65px,transparent .65px);background-size:17px 17px;flex:0 1 auto;min-height:42dvh}
 
   /* 词条区：答题时整块让开。本来就该盯着图想，翻词条等于偷答案；
      这一档答完 immerse 关掉，它自己会回来。 */
@@ -1159,7 +1172,7 @@ button,input{caret-color:var(--accent)}
     border:1px solid rgba(25,26,22,.15);border-radius:14px;
     box-shadow:0 16px 38px -22px rgba(0,0,0,.75);
     padding:9px 12px 11px;gap:7px;
-    transform:translateY(var(--ibar-lift,0px));
+    transform:translateY(calc(var(--ibar-auto,0px) + var(--ibar-lift,0px)));
     transition:transform .16s ease,bottom .16s ease
   }
   body.immerse-on .immerse{display:flex}
@@ -1175,6 +1188,13 @@ button,input{caret-color:var(--accent)}
     transition:max-height .15s ease
   }
   .immerse .im-fb:not(:empty){max-height:34px}
+  .immerse .im-fb:has(button){max-height:76px}
+
+  .immerse .im-task{font-size:11px;line-height:1.35;color:var(--ink-2);padding:1px 1px 0}
+  .immerse .im-fb button{font:inherit;font-size:10.5px;color:var(--ink-2);background:var(--paper-2);border:1px solid var(--rule-strong);padding:4px 7px;margin-left:4px;cursor:pointer}
+  .immerse .im-fb button:first-of-type{margin-left:8px}
+  .immerse .im-drag{display:block;font-family:"IBM Plex Mono",Consolas,monospace;font-size:9px;color:var(--ink-3);letter-spacing:.02em;transition:opacity .2s ease}
+  .immerse .im-drag.gone{opacity:0;height:0;overflow:hidden}
 
   .immerse .im-top{display:flex;align-items:baseline;gap:7px}
   .immerse .im-idx{
@@ -1187,8 +1207,8 @@ button,input{caret-color:var(--accent)}
   .immerse .im-peek{
     font-family:inherit;font-size:11.5px;line-height:1;
     background:none;border:0;
-    /* 字只有 11.5px，热区靠 padding 撑到 30px 高，拇指才点得准 */
-    padding:9px 6px;margin:-9px -6px;
+    /* 保持至少 44px 的触控热区，字仍然保持轻量 */
+    padding:15px 8px;margin:-15px -8px;
     color:var(--accent);letter-spacing:.04em;cursor:pointer;
     text-decoration:underline;text-underline-offset:3px;
     text-decoration-thickness:.5px;-webkit-tap-highlight-color:transparent
@@ -1562,13 +1582,19 @@ function pickPlace(p){
 async function rerunCloud(){
   if (state.busy || !state.img) return;
   state.busy = true;
+  state.cancelled = false;
+  state.abortController = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  ovClose.hidden = false; ovClose.disabled = false; ovClose.textContent = "取消识别";
   try {
-    await cloudRecognize(state.img);
+    const ok = await cloudRecognize(state.img, null, state.abortController && state.abortController.signal);
+    if (ok && state.cancelled) showNotice("<b>已取消识别。</b>照片还在，可以切换本机检测重试，或点「换一张」。");
   } catch (e) {
     hideOverlay();
     showNotice("<b>换场景后重新识别没成功。</b>" + esc(String((e && e.message) || e)));
   } finally {
     state.busy = false;
+    state.abortController = null;
+    ovClose.hidden = true;
   }
 }
 
@@ -1612,7 +1638,10 @@ const state = {
   photoName: "",
   mode: "cloud",
   cloudOk: null,
-  cloudNote: ""
+  cloudNote: "",
+  abortController: null,
+  cancelled: false,
+  ibarAutoLift: 0
 };
 
 /* ---------- 4. DOM ---------- */
@@ -1668,6 +1697,22 @@ function setOverlay(title, sub, frac, indeterminate){
   else if (!indeterminate) { ovFill.style.width = "0%"; }
 }
 function hideOverlay(){ overlay.hidden = true; }
+function throwIfAborted(signal){
+  if (signal && signal.aborted) {
+    const e = new Error("ABORTED"); e.name = "AbortError"; throw e;
+  }
+}
+function waitWithSignal(ms, signal){
+  return new Promise(function(resolve, reject){
+    if (signal && signal.aborted) { reject(Object.assign(new Error("ABORTED"), { name:"AbortError" })); return; }
+    let done = false;
+    const timer = setTimeout(function(){ if (!done) { done = true; resolve(); } }, ms);
+    if (signal) signal.addEventListener("abort", function(){
+      if (done) return; done = true; clearTimeout(timer);
+      reject(Object.assign(new Error("ABORTED"), { name:"AbortError" }));
+    }, { once:true });
+  });
+}
 function stamp(){
   const d = new Date();
   const p = (n) => String(n).padStart(2, "0");
@@ -2025,7 +2070,8 @@ function parseSceneResp(txt){
 }
 
 /* 直连：浏览器自己把照片发给服务商。三家都是 OpenAI 兼容格式，一个函数覆盖 */
-async function fetchNameDirect(image, prompt){
+async function fetchNameDirect(image, prompt, signal){
+  throwIfAborted(signal);
   const base = apiBaseUrl();
   const body = {
     model: apiModelName(),
@@ -2045,7 +2091,8 @@ async function fetchNameDirect(image, prompt){
       "Content-Type": "application/json",
       "Authorization": "Bearer " + (apiCfg.key || "").trim()
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: signal
   });
   const j = await r.json().catch(function () { return {}; });
   if (!r.ok) {
@@ -2059,15 +2106,17 @@ async function fetchNameDirect(image, prompt){
 }
 
 /* 发一次请求，只要文本回来 */
-async function fetchNameText(image, prompt){
+async function fetchNameText(image, prompt, signal){
+  throwIfAborted(signal);
   if (apiIsDirect()) {
     if (!apiReady()) throw new Error("还没填 API Key");
     let lastErrD = null;
     for (let attempt = 0; attempt < 2; attempt++) {
-      try { return await fetchNameDirect(image, prompt); }
+      try { return await fetchNameDirect(image, prompt, signal); }
       catch (err) {
+        if (err && (err.name === "AbortError" || err.message === "ABORTED")) throw err;
         lastErrD = err;
-        await new Promise(function (r) { setTimeout(r, 900); });
+        await waitWithSignal(900, signal);
       }
     }
     throw lastErrD || new Error("DIRECT");
@@ -2078,24 +2127,30 @@ async function fetchNameText(image, prompt){
       const r = await fetch(CLOUD_BASE + "/api/name", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: image, prompt: prompt })
+        body: JSON.stringify({ image: image, prompt: prompt }),
+        signal: signal
       });
       const j = await r.json().catch(function () { return {}; });
       if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
       return j.text || "";
     } catch (err) {
+      if (err && (err.name === "AbortError" || err.message === "ABORTED")) throw err;
       lastErr = err;
-      await new Promise(function (r) { setTimeout(r, 900); });
+      await waitWithSignal(900, signal);
     }
   }
   throw lastErr || new Error("CLOUD");
 }
 
 /* 两路并发：场景句 + 名词 / 动作 + 形容。图片只编码一次，两条请求共用 */
-async function cloudNameAll(img){
+async function cloudNameAll(img, signal){
+  throwIfAborted(signal);
   const image = imgToDataUrl(img, 1024, 0.82);
-  const pA = fetchNameText(image, placeHead() + PROMPT_NOUN);
-  const pB = fetchNameText(image, placeHead() + PROMPT_VERB_ADJ).catch(function () { return ""; });
+  const pA = fetchNameText(image, placeHead() + PROMPT_NOUN, signal);
+  const pB = fetchNameText(image, placeHead() + PROMPT_VERB_ADJ, signal).catch(function (e) {
+    if (e && (e.name === "AbortError" || e.message === "ABORTED")) throw e;
+    return "";
+  });
   const tA = await pA;
   const tB = await pB;
   const A = parseSceneResp(tA);
@@ -2269,10 +2324,11 @@ function mergeDupes(all){
 
 /* 补词第二轮：同样必须走 fetchNameText，否则线上直连会打到 github.io/api/name 拿 404，
    「名词不够 10 个再补一轮」这条逻辑等于不存在。 */
-async function cloudName(img, promptOverride){
+async function cloudName(img, promptOverride, signal){
   const txt = await fetchNameText(
     imgToDataUrl(img, 1024, 0.82),
-    promptOverride || CLOUD_PROMPTS[state.scene] || CLOUD_PROMPT
+    promptOverride || CLOUD_PROMPTS[state.scene] || CLOUD_PROMPT,
+    signal
   );
   return parseCloudJSON(txt);
 }
@@ -3118,7 +3174,7 @@ function auditVerbsAdj(all){
 
 /* 云端识别的全部动作，抽成函数是因为「换场景」要把这一整套重跑一遍。
    回来 true 表示成功上屏；false 表示这条路失败了，调用方自己回退到本机检测。 */
-async function cloudRecognize(img, urlHint){
+async function cloudRecognize(img, urlHint, signal){
   const url = urlHint || state.objectUrl || "";
   state.boxes = [];
   state.allBoxes = [];
@@ -3131,15 +3187,18 @@ async function cloudRecognize(img, urlHint){
   state.focusedWord = null;
   state.openWord = null;
   renderPlaces();
-  setOverlay("云端看图", "视觉模型正在看懂这张画面：先想清楚在发生什么，再拆成东西、动作、形容…", 0, true);
-  await new Promise(function (r) { setTimeout(r, 30); });
+  setOverlay("云端识别", "正在同时识别物体、动作和画面", null, true);
+  await waitWithSignal(30, signal);
   try {
+    throwIfAborted(signal);
     // 本机 DETR 只用来校准名词的位置；没加载过就不为这个去下 41MB
     const detTask = (state.detector
       ? localCands(url, img).catch(function () { return []; })
       : Promise.resolve([]));
     // 两路并发：场景句 + 名词 / 动作 + 形容。两路都带着用户刚说的场景。
-    const full = await cloudNameAll(img);
+    setOverlay("云端识别", "第一步：找出画面里的物体和动作", null, true);
+    const full = await cloudNameAll(img, signal);
+    throwIfAborted(signal);
     state.sceneSentence = full.scene || "";
     if (!full.items.length) throw new Error("模型没给出可用的词");
     let all = buildCloudBoxes(full.items, "n");
@@ -3152,17 +3211,22 @@ async function cloudRecognize(img, urlHint){
       rounds++;
       const have = all.filter(function (b) { return b.kind === "n"; })
         .map(function (b) { return b.word; }).join(", ");
+      setOverlay("补充画面细节", "第二步：再找一轮容易漏掉的小物体", null, true);
       const extra = await cloudName(img,
         placeHead() + CLOUD_PROMPT + "上一轮已经列了这些：" + have +
-        "。这次请只列画面里还没提到的其他物体，至少 6 个，不要重复上面的，格式同上，只输出 JSON 数组。"
+        "。这次请只列画面里还没提到的其他物体，至少 6 个，不要重复上面的，格式同上，只输出 JSON 数组。",
+        signal
       ).catch(function () { return []; });
+      throwIfAborted(signal);
       if (!extra.length) break;
       all = all.concat(buildCloudBoxes(extra, "n"));
     }
     if (!all.length) throw new Error("解析不出词名");
     // 两轮各自去过重，合到一起还要再收一遍：同一辆电动车别占两个编号
     all = mergeDupes(all);
+    setOverlay("整理识别结果", "正在合并重复词，并校准每个编号的位置", null, true);
     const locals = await detTask;
+    throwIfAborted(signal);
     // 本机校准只认名词，短语拿去比对会张冠李戴
     snapToLocal(all.filter(function (b) { return b.kind === "n"; }), locals);
     // 动作和形容过一遍名词清单，对不上位置的整条丢掉
@@ -3183,6 +3247,10 @@ async function cloudRecognize(img, urlHint){
     refineBoxesAsync(img, all);
     return true;
   } catch (err) {
+    if (err && (err.name === "AbortError" || err.message === "ABORTED")) {
+      hideOverlay();
+      return true;
+    }
     hideOverlay();
     if (location.search.indexOf("probe") >= 0) {
       document.title = "ERR " + String((err && err.message) || err);
@@ -3215,6 +3283,12 @@ async function handleSource(kind, payload, name){
   if (state.busy) return;
   hideNotice();
   state.busy = true;
+  state.cancelled = false;
+  state.abortController = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  ovClose.hidden = false;
+  ovClose.disabled = false;
+  ovClose.textContent = "取消识别";
+  const signal = state.abortController ? state.abortController.signal : null;
   btnExport.disabled = true;
   state.hoverWord = null;
   state.focusedWord = null;
@@ -3239,6 +3313,7 @@ async function handleSource(kind, payload, name){
       url = (kind === "file") ? blobUrlFromFile(payload) : await blobUrlFromRemote(payload);
       img = await loadImageEl(url);
     }
+    throwIfAborted(signal);
     state.img = img;
     state.photoName = name || "photo";
     // 上次说的是什么场景直接沿用：同类图多半是同一个地方，不必每次都点
@@ -3258,9 +3333,14 @@ async function handleSource(kind, payload, name){
     fitPhotoSize();
 
     if (state.mode === "cloud") {
-      const ok = await cloudRecognize(img, url);
-      if (ok) return;
+       const ok = await cloudRecognize(img, url, signal);
+       if (ok) {
+         if (state.cancelled) showNotice("<b>已取消识别。</b>可以换一张照片，或重新点当前照片再试。");
+         return;
+       }
     }
+
+    throwIfAborted(signal);
 
     let detector;
     try {
@@ -3281,6 +3361,7 @@ async function handleSource(kind, payload, name){
     await new Promise(function (r) { setTimeout(r, 30); });
 
     const out = await detector(url, { threshold: 0.2, percentage: true });
+    throwIfAborted(signal);
     state.raw = normalizeBoxes(Array.isArray(out) ? out : [], img.naturalWidth || img.width, img.naturalHeight || img.height);
 
     applyThreshold();
@@ -3288,6 +3369,11 @@ async function handleSource(kind, payload, name){
     mobileReveal();
     capLeft.innerHTML = "Specimen —　<b>" + stamp() + "</b>　·　" + state.raw.length + " 个候选";
   } catch (err) {
+    if (err && (err.name === "AbortError" || err.message === "ABORTED")) {
+      hideOverlay();
+      showNotice("<b>已取消识别。</b>可以在设置里切换本机检测重试，或点「换一张」。");
+      return;
+    }
     hideOverlay();
     const msg = String((err && err.message) || err);
     if (msg === "IMAGE") {
@@ -3297,6 +3383,8 @@ async function handleSource(kind, payload, name){
     }
   } finally {
     state.busy = false;
+    state.abortController = null;
+    ovClose.hidden = true;
   }
 }
 
@@ -4251,6 +4339,20 @@ function syncIbarBottom(){
   const dock = parseInt(getComputedStyle(root).getPropertyValue("--dock-h"), 10) || 104;
   root.style.setProperty("--ibar-b", (kbd ? kb : dock) + 8 + "px");
 }
+/* 目标在照片下半部时，把答题卡抬到另一端，避免卡片把正在学习的东西盖住。
+   这是自动偏移；用户仍可抓住标题行继续手动调整。 */
+function syncImmersePlacement(word){
+  const bar = $("immerseBar");
+  if (!bar) return;
+  let lift = 0;
+  if (window.matchMedia && window.matchMedia("(max-width: 820px)").matches) {
+    const b = (state.boxes || []).filter(function (x) { return x.word === word; })[0];
+    const cy = b && b.box ? (b.box.ymin + b.box.ymax) / 2 : 50;
+    if (cy > 56) lift = -Math.min(210, Math.round(window.innerHeight * 0.28));
+  }
+  state.ibarAutoLift = lift;
+  bar.style.setProperty("--ibar-auto", lift + "px");
+}
 /* 底栏是 fixed 的，高度随屏宽变（窄屏四档会挤成两行），所以量出来写进 --dock-h */
 function syncDock(){
   const d = document.querySelector(".toolbar-dock");
@@ -4274,6 +4376,8 @@ function syncImmerse(){
   syncDock();
   if (window.__updKB) window.__updKB();
   if (!on) {
+    state.ibarAutoLift = 0;
+    bar.style.setProperty("--ibar-auto", "0px");
     /* 答题结束：把答题态借用的聚焦和呼吸还回去，不然最后一个词的框会一直亮着 */
     if (state.__immerseFocus) {
       state.__immerseFocus = false;
@@ -4294,6 +4398,7 @@ function syncImmerse(){
     state.focusedWord = goal;
     draw();
   }
+  syncImmersePlacement(goal);
   startPulse();
   const ix = $("imIdx");
   if (ix) ix.textContent = String(t.idx).padStart(2, "0");
@@ -4302,13 +4407,22 @@ function syncImmerse(){
   const tag = $("imTag");
   if (tag) {
     const names = { objects: "个东西", actions: "个动作", adjectives: "个形容", sentence: "这句话" };
-    /* 进度跟类别写在一起：「个东西 · 3/10」。
-       单独放右边一列在窄屏上会被挤没，合进同一行更稳。 */
+    /* 类别和进度分开，右侧进度始终保留，窄屏更容易扫读。 */
     const all = entriesEl.querySelectorAll(".entry").length;
-    tag.textContent = (names[state.scene] || "个东西") + " · " + t.idx + "/" + all;
+    tag.textContent = names[state.scene] || "个东西";
   }
   const prog = $("imProg");
-  if (prog) prog.textContent = "";
+  if (prog) prog.textContent = t.idx + " / " + (entriesEl.querySelectorAll(".entry").length || t.idx);
+  const task = $("imTask");
+  if (task) {
+    const tasks = {
+      objects: "先看图，自己说出这个东西的英文",
+      actions: "先想一想：谁在做什么？用英文说出动作",
+      adjectives: "先找一个画面里的特征，用英文说出来",
+      sentence: "先自己说一句完整英文，再看参考句"
+    };
+    task.textContent = tasks[state.scene] || tasks.objects;
+  }
   const fb = $("imFb");
   if (fb) fb.textContent = "";
 }
@@ -4350,6 +4464,17 @@ function imSubmit(force){
   });
   if (go) go.addEventListener("click", function(){ imSubmit(false); focusImmerse(im); });
   if (pk) pk.addEventListener("click", function(){ imSubmit(true); });
+  const fb = $("imFb");
+  if (fb) fb.addEventListener("click", function(e){
+    const btn = e.target.closest ? e.target.closest("[data-imwhy]") : null;
+    if (!btn) return;
+    const kind = btn.dataset.imwhy, word = btn.dataset.w || "";
+    if (kind === "box") addReport(word, "box");
+    else if (kind === "label") addReport(word, "label");
+    else addWrong(word);
+    fb.textContent = kind === "box" ? "已记下：这是框的问题，不是你。" :
+      kind === "label" ? "已记下：模型把这个东西认错了。" : "已放进错题本。";
+  });
 
   /* 底栏高度会随屏宽和横竖屏变，跟着量 */
   syncDock();
@@ -4367,6 +4492,8 @@ function imSubmit(force){
     let on = false, sy = 0, base = 0;
     handle.addEventListener("pointerdown", function(e){
       if (e.target && e.target.closest && e.target.closest("button")) return;
+      const hint = $("imDrag");
+      if (hint) hint.classList.add("gone");
       on = true; sy = e.clientY; base = state.ibarLift || 0;
       bar.classList.add("dragging");
       try { handle.setPointerCapture(e.pointerId); } catch (err) {}
@@ -5064,6 +5191,14 @@ function askReason(word){
     '<button data-why="skip">先跳过</button>';
   li.appendChild(box);
 }
+function askMobileReason(word){
+  const fb = $("imFb");
+  if (!fb) return;
+  fb.innerHTML = "这个编号哪里不对？" +
+    '<button type="button" data-imwhy="word" data-w="' + esc(word) + '">不会这个词</button>' +
+    '<button type="button" data-imwhy="label" data-w="' + esc(word) + '">词认错了</button>' +
+    '<button type="button" data-imwhy="box" data-w="' + esc(word) + '">框指歪了</button>';
+}
 function addWrong(word){
   const e = entryOf(word) || {};
   const list = state.wrong || (state.wrong = loadList(WRONG_KEY));
@@ -5481,6 +5616,31 @@ canvas.addEventListener("dblclick", function (e) {
   }
   e.preventDefault();
 });
+/* 手机没有双击的稳定手势：长按编号可直接反馈「词认错了 / 框指歪了」。
+   只在编号或标签上触发，不会把照片空白处变成额外按钮。 */
+let _pressTimer = null, _pressPoint = null, _suppressCanvasClick = false;
+canvas.addEventListener("pointerdown", function(e){
+  if (e.pointerType === "mouse" || state.busy || !state.img) return;
+  const p = canvasPoint(e), b = hitTest(p.x, p.y);
+  if (!b) return;
+  _pressPoint = { x:e.clientX, y:e.clientY, b:b };
+  clearTimeout(_pressTimer);
+  _pressTimer = setTimeout(function(){
+    _pressTimer = null;
+    _suppressCanvasClick = true;
+    askMobileReason(b.word);
+    if (navigator.vibrate) { try { navigator.vibrate(20); } catch (err) {} }
+  }, 620);
+});
+canvas.addEventListener("pointermove", function(e){
+  if (!_pressPoint) return;
+  if (Math.hypot(e.clientX - _pressPoint.x, e.clientY - _pressPoint.y) > 12) {
+    clearTimeout(_pressTimer); _pressTimer = null; _pressPoint = null;
+  }
+});
+function clearLongPress(){ clearTimeout(_pressTimer); _pressTimer = null; _pressPoint = null; }
+canvas.addEventListener("pointerup", clearLongPress);
+canvas.addEventListener("pointercancel", clearLongPress);
 canvas.addEventListener("mousemove", function (e) {
   if (!state.boxes.length) return;
   const p = canvasPoint(e);
@@ -5545,6 +5705,7 @@ function doCanvasClick(e){
    不然双击改框的第一下会先朗读/揭晓一次，等于白给答案。 */
 let _clickTimer = null;
 canvas.addEventListener("click", function (e) {
+  if (_suppressCanvasClick) { _suppressCanvasClick = false; e.preventDefault(); return; }
   if (_clickTimer) { clearTimeout(_clickTimer); _clickTimer = null; return; }
   _clickTimer = setTimeout(function () {
     _clickTimer = null;
@@ -5702,7 +5863,16 @@ $("btnReset").addEventListener("click", function () {
   capRight.innerHTML = '0 个物体<i class="dot"></i>0 个词';
   renderEntries();
 });
-ovClose.addEventListener("click", function () { hideOverlay(); });
+ovClose.addEventListener("click", function () {
+  if (state.busy && state.abortController) {
+    state.cancelled = true;
+    state.abortController.abort();
+    ovClose.disabled = true;
+    ovClose.textContent = "正在取消…";
+    return;
+  }
+  hideOverlay();
+});
 
 /* ---------- 14. 启动 ---------- */
 loadSaved();
