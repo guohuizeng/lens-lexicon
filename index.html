@@ -229,6 +229,15 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--acce
   color:var(--ink-3);border-bottom:1px solid transparent
 }
 .filter-btn.on{color:var(--ink);border-color:var(--accent)}
+/* 「再找更多」：默认 5–8 个够用，想要更多才点；靠右放，和筛选标签区分开 */
+.more-btn{
+  margin-left:auto;background:none;border:0;padding:0 0 3px;cursor:pointer;
+  font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;letter-spacing:.12em;
+  color:var(--ink-3);border-bottom:1px dashed var(--rule-strong);white-space:nowrap
+}
+.more-btn:hover{color:var(--accent);border-color:var(--accent)}
+.more-btn:disabled{opacity:.5;cursor:default}
+.more-btn[hidden]{display:none}
 .seg{display:flex;border:1px solid var(--rule-strong)}
 .seg-btn{
   appearance:none;background:none;border:0;cursor:pointer;
@@ -931,6 +940,7 @@ body.is-sentence #quizBar{display:none!important}
       <button class="filter-btn on" data-filter="all">全部</button>
       <button class="filter-btn" data-filter="saved">已收藏 <span id="savedNum">0</span></button>
       <button class="filter-btn" data-filter="wrong">错题 <span id="wrongN">0</span></button>
+      <button class="more-btn" id="btnMore" type="button" hidden title="再问一次模型，只补还没列过的核心对象">再找更多</button>
     </div>
 
     <div class="sent-pane" id="sentPane" hidden>
@@ -1408,47 +1418,55 @@ function apiReady(){
   return !!(apiCfg.key && apiCfg.key.trim());
 }
 loadApiCfg();
-const CLOUD_PROMPT = [
-  "这是一张日常照片，我在给英语学习者做标注，请他学会身边每样东西的英文名。",
-  "任务：找出画面里所有能叫出名字的东西，14–18 个，宁多勿少。大件（楼、车、桌、人）和容易被忽略的小件（杯子、盖子、勺子、插座、塑料袋、招牌上的字、挂着的毛巾）都要。",
-  "命名规则：每个只给 1–2 个单词的常用英文名词（最多 3 个），核心名词放在最后：要 hand 不要 person's hands；要 lid 不要 the metal lid of the pot；要 bottle 不要 bottle of green liquid。",
-  "不要写颜色、材质、所属、数量这类修饰，除非不写就分不清（plastic cup 可以）。名称里不要出现括号、斜杠或补充说明。中文名 2–5 个字。",
-  "同一类东西只列一次，后面的不要重复：画面里有五个人，就只写一次 person，不要再写 pedestrian、man、woman。",
-  "位置：给这个物体的外框，必须把整个物体完整框住，不能只框到把手、按钮、标签这类局部。四个数依次是左、上、右、下，都用 0-1000 的整数（左上角是 0,0，右下角是 1000,1000）。框要贴住物体的外轮廓，宁紧勿松，但别把它切成两半。",
-  "输出格式要求：每一条必须有 en、zh、bbox 三个字段，字段名就是这几个小写字母，不要改名、不要嵌套。只输出 JSON 数组，不要任何解释：",
-  '[{"en":"steamer","zh":"蒸笼","bbox":[300,60,520,260]},{"en":"ladle","zh":"大勺","bbox":[600,430,760,560]}]'
+/* 提示词（2026-12 识别实验定稿，证据见 _probe/exp；改动前先跑 _probe/exp_probe.py 对照）：
+   - 默认只挑 5–8 个核心对象；同一类只给一个框（包括人）；背景/表面/光影不列。
+   - 场景句不编没看见的人在做动作；没有活人时动作 v 必须是 0 条。
+   - 每条带 why（先看见什么再报词），第 2 条起也必须写全 en、zh、bbox、why 四个键。
+   - 英文名里的词之间留空格（sweet potato / plastic bag）。
+   实测（硅基流动 Qwen3-VL-8B，4 张原图 × 3 次）：基线 10–16 个词、混进 window/ceiling/table 等 2–3 个背景词、
+   书桌图还编出“人在打字”；这版稳定在 5–7 个核心词、0 个背景词、无人图 0 个动作。 */
+const PROMPT_NOUN = [
+  "这是一张日常照片，我在给英语学习者做标注。只挑最值得学的核心对象，不追求数量。",
+  "先在心里看懂这张图在做什么，然后做两件事：写一句场景句，再列出 5–8 个核心对象。",
+  "scene：一句完整、简单的英文，说清这张图里正在发生什么。不超过 14 个词，不要用从句。只写确实能看见的人和动作；如果画面里没有活人在做事，就只描述画面里有什么（例如 A table with a steamer of dumplings.），不要编“人在吃、人在拿”这类没看见的动作。",
+  "items：给 6–8 个最确定、边界清楚、适合学习的核心对象；如果画面里确实只有 5 个清楚的东西，就给 5 条。优先选画面里占主要位置、能用手明确指出来、英语常用的具体东西：食物、餐具（碗、盘子、托盘、杯子、筷子）、家具、工具、电器、植物、动物、车辆等。不要只列大件；桌面上清楚可见的小件（手机、键盘、杯子、瓶子、书、餐具）也要列。画面里有托盘就列一个 tray。",
+  "数量硬上限：最多 8 条，第 9 条开始一条都不要。不要拿背景凑数。最终清单里不同的英文名词至少 5 个、最多 8 个：同一个词写两次只算一条，所以写过 steamer、bowl、tray 之后不要再写第二次；如果数下来不足 5 个不同的词，就从画面里再找 1–2 个还没写过的清楚东西（例如托盘、杯子、筷子、手机、书）补足，但总数不要超过 8 条。",
+  "同一类东西只给一个框，选最清楚的那一个（包括人）：一盘饺子只给一个 dumpling 框，不要每个饺子都框；一排玉米只给一个 corn 框；几本书只给一个 book 框；画面里有几个人也只给一个 person 框，选最完整、最清楚的那一个；两个一样的蒸笼只算一个 steamer，两个一样的碗只算一个 bowl。同一个英文名词不要出现两次。",
+  "不列背景和表面：墙面、地面、桌面、台面、天花板、天空、窗户、灯光、影子、角落、边缘、表面、背景、桌布、纸张、招牌上的字、容器里的酱汁，都不算核心对象。也不要用方位词、抽象词凑数：corner、light、shadow、side、top、bottom、surface、edge、object、item、area、space、scene、image、photo、frame、background。",
+  "具体能看出是面包、糕点就写 bread 或 pastry，不要只写 food；确实看不清是什么才用 food，拿不准就不列。食物按看到的样子叫：紫红色外皮、长椭圆形的整块食物是 sweet potato（红薯/地瓜），不是肉肠；切开的黄色断面能帮你确认。只露出腿、手、衣角的背景路人不算。",
+  "英文名里的单词之间要留空格：sweet potato、plastic bag，不要连写成 sweetpotato、plasticbag。",
+  "命名规则：每个只给 1–2 个单词的常用英文名词（最多 3 个），核心名词放在最后：要 hand 不要 person's hands；要 lid 不要 the metal lid of the pot。不要写颜色、材质、所属、数量这类修饰，除非不写就分不清（plastic cup 可以）。中文名 2–5 个字。名称里不要出现括号、斜杠或补充说明。",
+  "位置：给这个物体的外框，四条边贴住它自己的边界，不要把背景、相邻的物体、它后面的墙或天一起框进来；被挡住的部分不要脑补，只框看得见的那一块。四个数依次是左、上、右、下，都用 0-1000 的整数。",
+  "每条还要带一个 why 字段：一句中文，说你眼睛看见了什么，能用手在图上指出来。凑不出这句证据的，这一条就不要报。",
+  "输出格式：只输出一个 JSON 对象，顶层只有 scene 和 items 两个字段；items 里每一条都必须完整写出 en、zh、bbox、why 四个键，第 2 条起也不能省略 en 或 zh。不要解释、不要 markdown 代码块：",
+  '{"scene":"A table with a steamer of dumplings and two bowls of sauce.","items":[{"en":"dumpling","zh":"饺子","bbox":[20,310,520,560],"why":"画面左下蒸笼里装着一整屉饺子"},{"en":"steamer","zh":"蒸笼","bbox":[0,280,630,620],"why":"左下方一个金属蒸笼，边缘清楚"}]}'
 ].join("");
 
-/* 第二步：练动词。只写这张图里真在发生的动作，否则就变成背动词表了 */
-const ACTION_PROMPT = [
-  "这是一张日常照片，我在带英语学习者练「用英文说画面里正在发生什么」。",
-  "任务：找出这张图里正在发生的动作，4–8 个。只写你确实看见的动作，不要罗列这张图里没有的一般动词。",
-  "写法：每个用现在分词开头的 2–3 个词，核心动词放最前面：picking up、wiping、holding、pouring、stirring、reaching for、leaning over。可以带一个宾语，宾语只能是画面里看得见的东西：picking up food、wiping the counter、holding a bag。",
-  "不要出现人名，不要写 is / are，不要写成句子，不要带两个以上的宾语。中文名给动作的意思，2–4 个字：夹取、擦拭、端着。",
-  "位置：给动作发生的那只手或那件工具的外框，框住动作真正发生的地方，不要框整个人。",
-  "输出格式：每一条必须有 en、zh、bbox 三个字段，字段名就是这几个小写字母，不要改名、不要嵌套。只输出 JSON 数组，不要解释：",
-  '[{"en":"picking up food","zh":"夹取食物","bbox":[300,60,520,260]},{"en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520]}]'
+const PROMPT_VERB_ADJ = [
+  "这是一张日常照片，我在带英语学习者练「用英文说画面里在发生什么、它是什么样」。分两步，别跳步。",
+  "第一步，先判断：这张图里有没有一个活人正在做事？找有手、有身体、身体有姿态的人。找到了记住他在做什么；找不到，就明确认定「没有人」。",
+  "第二步，按判断结果输出 v 和 a。",
+  "v（动作）的硬门槛：做这个动作的必须是一个活人，而且画面里必须看得见他的手或身体在动。写 v 之前先看画面里有没有正脸或身体清楚的人：如果画面里没有活人，v 必须一条都没有，不要因为画面里有键盘、电脑、餐具，就猜人在 typing、holding、using 它们。只有餐具、食物或工具放在桌上，没有人的手，也不算动作。`holding X` 必须是画面里看得见的一只手正握着 X。agent 必须是画面里看见的活人（例如 person / worker / customer），不能是筷子、托盘这些东西。",
+  "把每条 v 套进「___ is ___」——如果填进去的是 laptop、cup、plant、phone、bottle、book、tray、tongs、dumpling、steamer、chopsticks，那它就不是动作，是「某物在某处」，一律不许写。以下这些全是假的，一条都不许出现：resting on the desk / sitting on the windowsill / placed beside the laptop / standing on the desk / lying on the desk / hanging on the wall / leaning against the wall。",
+  "真动作长这样：wiping the counter / holding a scraper / reaching for the pastries / typing on the keyboard / pouring water / handing over a bag。",
+  "所以：图上没有活人，v 就是 0 条，一个都不给，别凑。图上有活人，最多 4 条，写成现在分词开头的 2-3 个词，不要 is / are，不要写成句子。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
+  "a（形容）有 2–3 条看得见的特征就写出来（例如 open book、stacked books、orange bowl、metal steamer），确实一个都没有才空着，最多 3 条，宁缺勿错。写成「形容词 + 名词」：open book、stacked bowls、wrapped corn、orange bowl、metal steamer。只写三种看得见的状态：被包着、叠着、盖着、打开（wrapped、stacked、covered、open）；表面反光或潮湿（shiny、wet、greasy）；颜色或材质（orange、green、metal、glass）。",
+  "不要写烹饪方式或菜名（steamed、fried、boiled、dumplings、noodles），不要写 black tray 这种把名词加个颜色就重复一遍的说法，不写温度、气味、评价，不要 beautiful / nice 这类空词。同一个东西不要重复报。每个 a 的框必须贴住那处特征本身，不许框整张桌子、整面墙，框比画面一半还大就是错的。",
+  "每条都要带一个 why 字段：一句中文，说你眼睛看见了什么。凑不出这句证据的，这一条就不要报。",
+  "输出格式：只输出 JSON 数组，不要解释、不要 markdown 代码块。每一条必须有 kind、en、zh、bbox；kind 只能是 v 或 a；v 另外带 agent（做动作的人，用画面里的英文名词）；a 带 why：",
+  '[{"kind":"v","en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520],"agent":"man"},{"kind":"a","en":"orange bowl","zh":"橙色的碗","bbox":[120,60,420,300],"why":"左边这只碗是鲜橙色的"}]'
 ].join("");
 
-/* 第二步：练形容词。只写看得见的特征，不写 beautiful / nice 这类空词 */
-const ADJ_PROMPT = [
-  "这是一张日常照片，我在带英语学习者练「用英文形容你看见的东西」。",
-  "任务：找出 6–10 个能从这张图里直接看出来的特征。",
-  "硬规则：每一条的第一个词必须是形容词（shiny、greasy、steaming、crumpled、empty、wet、stainless、plastic、chopped、spicy 这类），后面跟 1–2 个词说明形容的是什么：shiny counter、steaming pot、crumpled wrapper、green bottle、empty cup、greasy tray、chopped scallions。",
-  "只写一个名词、没有形容词的条目一律不要。想不出合适的形容词就别列它，宁少勿多。",
-  "优先挑描述状态、质地、温度的词：shiny、greasy、steaming、wet、dry、crumpled、empty、stacked、dirty、sticky、cracked、overflowing。颜色（red、green）和材质（plastic、metal）只在没有别的可说时才用，最多两条。",
-  "只看这张图里真实可见的特征。不要写 beautiful / nice / good 这类空形容词，也不要写看不出来的判断。",
-  "中文名给这个特征的意思，2–5 个字：发亮的台面、冒热气的锅、皱掉的包装纸。",
-  "位置：框住被形容的那个东西，不要框背景。",
-  "输出格式：每一条必须有 en、zh、bbox 三个字段，字段名就是这几个小写字母，不要改名、不要嵌套。只输出 JSON 数组，不要解释：",
-  '[{"en":"shiny counter","zh":"发亮的台面","bbox":[120,60,420,300]},{"en":"green bottle","zh":"绿色瓶子","bbox":[480,620,700,780]}]'
+/* 「再找更多」/「不足 5 个补一次」用：只补还没提到的核心东西，不补背景。
+   以前的自动补词写的是“14–18 个，宁多勿少”，两轮就把 apron、mask、ceiling、light 全补进来了。 */
+const PROMPT_MORE = [
+  "这是一张日常照片，我在给英语学习者做标注。这一轮只补核心对象，不补背景。",
+  "只补 1–3 个还没提到、画面里清楚、能用手指出来的核心对象（食物、餐具、家具、工具、电器、植物、动物、车辆等）；不要重复已列过的词；不要列墙面、地面、桌面、台面、天花板、窗户、灯光、影子、桌布、招牌、纸张、酱汁这些背景或表面。",
+  "同一类东西只补一个；英文名用 1–2 个常用单词，词之间留空格，不写颜色、材质、数量。",
+  "只输出 JSON 数组，每项必须有 en、zh、bbox 三个键，bbox 用 0-1000 的整数 [左,上,右,下]：",
+  '[{"en":"tray","zh":"托盘","bbox":[0,55,978,305]}]'
 ].join("");
 
-const CLOUD_PROMPTS = { objects: CLOUD_PROMPT, actions: ACTION_PROMPT, adjectives: ADJ_PROMPT };
-
-/* 一次拍完要拿到全套：两路并发。
-   第一路：场景句（骨架，先不给用户看）+ 名词。第二路：动作 + 形容。
-   分开问是因为一次要二十来项时模型会凑数、框也会偷懒，分开问质量稳得多。 */
 /* 场景那句话：用户先说了这是哪儿，两路都带上。
    不写这一句，模型就按「一张普通照片」去套通用词表，摊位上的托盘会被叫成 plate。 */
 function placeHead(){
@@ -1456,33 +1474,6 @@ function placeHead(){
   return "这张照片拍的是：" + state.place.zh + (state.place.en ? "（" + state.place.en + "）" : "") +
     "。按这个场景判断东西该怎么叫，同一个东西换个场景可能是另一个词。";
 }
-
-const PROMPT_NOUN = [
-  "这是一张日常照片，我在给英语学习者做标注，请他学会身边每样东西的英文名。",
-  "先在心里看懂这张图在发生什么，然后做两件事：写一句场景句，再列出画面里的东西。",
-  "scene：一句完整、简单的英文，说清这张图里正在发生什么。不超过 14 个词，不要用从句。只写确实能看见的人和动作，不要猜。",
-  "items：10–12 个画面里看得见的物体或人。大件（楼、车、桌、人）和容易被忽略的小件（杯子、盖子、勺子、插座、塑料袋、招牌）都要。",
-  "命名规则：每个只给 1–2 个单词的常用英文名词（最多 3 个），核心名词放在最后：要 hand 不要 person's hands；要 lid 不要 the metal lid of the pot。",
-  "不要写颜色、材质、所属、数量这类修饰，除非不写就分不清（plastic cup 可以）。中文名 2–5 个字。",
-  "同一样东西只列一次：一本书占两个编号、书和书堆各占一个，这算重复，要合并成一个。但人是例外——画面里有三个能分开站的人，就分别标三个 person，不要合并成一条。",
-  "位置：给这个物体的外框，四条边贴住它自己的边界，不要把背景、相邻的物体、它后面的楼或天一起框进来；被挡住的部分不要脑补，只框看得见的那一块。四个数依次是左、上、右、下，都用 0-1000 的整数。",
-  "只给 10–12 条，第 13 条开始一条都不要。不许拿方位词和抽象词凑数：corner、light、shadow、side、top、bottom、surface、edge、object、item、area、space、scene、image、photo、frame、background 这些都不是东西，一个都不许出现。",
-  "输出格式：只输出一个 JSON 对象，顶层只有 scene 和 items 两个字段；items 里每一条必须有 en、zh、bbox。不要解释、不要 markdown 代码块：",
-  '{"scene":"A man is scraping dough at a stall.","items":[{"en":"steamer","zh":"蒸笼","bbox":[300,60,520,260]},{"en":"ladle","zh":"大勺","bbox":[600,430,760,560]}]}'
-].join("");
-
-const PROMPT_VERB_ADJ = [
-  "这是一张日常照片，我在带英语学习者练「用英文说画面里在发生什么、它是什么样」。分两步，别跳步。",
-  "第一步，先判断：这张图里有没有一个活人正在做事？找有手、有身体、身体有姿态的人。找到了记住他在做什么；找不到，就明确认定「没有人」。",
-  "第二步，按判断结果输出 v 和 a。",
-  "v（动作）的硬门槛：做这个动作的必须是一个活人。判断方法：把这条 v 套进「___ is ___」——如果填进去的是 laptop、cup、plant、phone、bottle、book、tray、tongs，那它就不是动作，是「某物在某处」，一律不许写。以下这些全是假的，一条都不许出现：resting on the desk / sitting on the windowsill / placed beside the laptop / standing on the desk / lying on the desk / hanging on the wall / leaning against the wall。",
-  "真动作长这样：wiping the counter / holding a scraper / reaching for the pastries / typing on the keyboard / pouring water / handing over a bag。",
-  "所以：图上没有活人，v 就是 0 条，一个都不给，别凑。图上有活人，最多 4 条，写成现在分词开头的 2-3 个词，不要 is / are，不要写成句子。位置框住动作发生的那只手或那件工具，不要框整个人。同一个动作只说一次。",
-  "a（形容，必须 3-4 条）：写成「形容词 + 名词」：wooden desk、open book、stacked bowls、wrapped corn。只写三种看得见的状态：被包着、叠着、盖着（wrapped、stacked、covered、open），表面反光或潮湿（shiny、wet、greasy），颜色或材质。不写温度、气味、评价，不要 beautiful / nice 这类空词。每个 a 的框必须贴住那处特征本身，不许框整张桌子、整面墙，框比画面一半还大就是错的。同一个东西不要重复报。",
-  "每条都要带一个 why 字段：一句中文，说你眼睛看见了什么。凑不出这句证据的，这一条就不要报。",
-  "输出格式：只输出 JSON 数组，不要解释、不要 markdown 代码块。每一条必须有 kind、en、zh、bbox；kind 只能是 v 或 a；v 另外带 agent（做动作的人，用画面里的英文名词）：",
-  '[{"kind":"v","en":"wiping the counter","zh":"擦台面","bbox":[560,380,700,520],"agent":"man"},{"kind":"a","en":"shiny counter","zh":"发亮的台面","bbox":[120,60,420,300],"why":"台面有一片反光"}]'
-].join("");
 
 /* ---------- 2.5 这张图是什么 ---------- */
 /* 上传后先问一句「这是哪儿」，再让它去认。
@@ -2231,7 +2222,13 @@ async function refineBoxesAsync(img, all){
     return;
   }
   if (my !== refineSeq) return;          // 中途换了图，这批结果作废
-  let fixed = 0;
+  const areaOf = function (b) { return Math.max(1, (b.xmax - b.xmin) * (b.ymax - b.ymin)); };
+  const overFrac = function (a, b) {     // a 的面积里有多大比例落在 b 里
+    const w = Math.max(0, Math.min(a.xmax, b.xmax) - Math.max(a.xmin, b.xmin));
+    const h = Math.max(0, Math.min(a.ymax, b.ymax) - Math.max(a.ymin, b.ymin));
+    return (w * h) / areaOf(a);
+  };
+  let fixed = 0, rejected = 0;
   parseBoxList(txt).forEach(function (o) {
     if (!o || typeof o !== "object") return;
     const name = normItemName(o.en || o.word || "");
@@ -2240,18 +2237,32 @@ async function refineBoxesAsync(img, all){
     if (!nb) return;
     const t = targets.filter(function (b) { return b.word === name; })[0];
     if (!t || !t.box) return;
-    const oldA = (t.box.xmax - t.box.xmin) * (t.box.ymax - t.box.ymin);
-    const newA = (nb.xmax - nb.xmin) * (nb.ymax - nb.ymin);
-    if (!oldA || newA > oldA * 1.8 || newA < 15) return;   // 一下子放大太多、或小到没意义：不信
-    const ocx = (t.box.xmin + t.box.xmax) / 2, ocy = (t.box.ymin + t.box.ymax) / 2;
+    const ob = t.box;
+    const oldA = areaOf(ob), newA = areaOf(nb);
+    // 暴涨、缩成一小块、或小到没意义：不信
+    if (newA > oldA * 1.5 || newA < 15 || newA < oldA * 0.25) { rejected++; return; }
+    const ocx = (ob.xmin + ob.xmax) / 2, ocy = (ob.ymin + ob.ymax) / 2;
     const ncx = (nb.xmin + nb.xmax) / 2, ncy = (nb.ymin + nb.ymax) / 2;
-    if (Math.sqrt((ncx - ocx) * (ncx - ocx) + (ncy - ocy) * (ncy - ocy)) > 32) return;  // 挪得太远，多半认错东西
+    if (Math.sqrt((ncx - ocx) * (ncx - ocx) + (ncy - ocy) * (ncy - ocy)) > 24) { rejected++; return; }  // 中心挪太远：多半认到旁边去了
+    if (iouBox(ob, nb) < 0.2) { rejected++; return; }   // 和原框几乎不重叠：这是换了个东西，不是收紧
+    /* 相邻物体：新框不能比原框多压进旁边的框（一大半压进去），也不能把另一个东西整个包进来。
+       大背景框（面积是它的 2.5 倍以上，比如整张桌子）不算邻居。 */
+    let bad = false;
+    targets.forEach(function (o2) {
+      if (o2 === t || !o2.box) return;
+      const b2 = o2.box;
+      if (areaOf(b2) >= oldA * 2.5) return;
+      if (overFrac(nb, b2) > 0.12 && overFrac(nb, b2) > overFrac(ob, b2) + 0.06) bad = true;
+      if (overFrac(b2, nb) > 0.8 && overFrac(b2, ob) < 0.5) bad = true;
+    });
+    if (bad) { rejected++; return; }
     t.box = nb;
     t.anchor = { x: ncx, y: ncy };
     fixed++;
   });
   setRefineNote(fixed ? String(fixed) : "");
   if (fixed) draw();
+  return { fixed: fixed, rejected: rejected, proposed: parseBoxList(txt).length };
 }
 
 /* 跨批次收尾：主识别一轮 + 补词一轮各自去过重，合到一起就会出现
@@ -2322,18 +2333,90 @@ function mergeDupes(all){
   return list.filter(function (b) { return !drop.has(b); });
 }
 
-/* 补词第二轮：同样必须走 fetchNameText，否则线上直连会打到 github.io/api/name 拿 404，
-   「名词不够 10 个再补一轮」这条逻辑等于不存在。 */
+/* 补词（不足 5 个时由主流程补一次；用户点「再找更多」也走这里）。
+   同样必须走 fetchNameText，否则线上直连会打到 github.io/api/name 拿 404。 */
 async function cloudName(img, promptOverride, signal){
   const txt = await fetchNameText(
     imgToDataUrl(img, 1024, 0.82),
-    promptOverride || CLOUD_PROMPTS[state.scene] || CLOUD_PROMPT,
+    promptOverride || PROMPT_MORE,
     signal
   );
   return parseCloudJSON(txt);
 }
 
+/* 用户主动「再找更多」：默认 5–8 个日常已经够用，想要更多时再点一下，只补 1–3 个没列过的核心对象。
+   不自动跑——以前自动补两轮（补到 10 个）的后果是 window / ceiling / light / apron / mask 全进来了。 */
+var moreBusy = false;
+function syncMoreBtn(){
+  const b = document.getElementById("btnMore");
+  if (!b) return;
+  const hasNouns = (state.allBoxes || []).some(function (x) { return (x.kind || "n") === "n"; });
+  b.hidden = !(state.mode === "cloud" && state.scene === "objects" && hasNouns);
+  b.disabled = !!moreBusy;
+  b.textContent = moreBusy ? "再找中…" : "再找更多";
+}
+async function extendMore(){
+  if (state.busy || moreBusy || !state.img || state.mode !== "cloud") return;
+  const base = (state.allBoxes || []).filter(function (b) { return (b.kind || "n") === "n" && !b.drop; });
+  if (!base.length) return;
+  const img = state.img;
+  moreBusy = true;
+  state.busy = true;
+  state.cancelled = false;
+  state.abortController = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  const signal = state.abortController ? state.abortController.signal : null;
+  ovClose.hidden = false;
+  ovClose.disabled = false;
+  ovClose.textContent = "取消";
+  syncMoreBtn();
+  setOverlay("再找更多", "只补还没列过的核心对象", null, true);
+  try {
+    const have = base.map(function (b) { return b.word; }).join(", ");
+    const extra = await cloudName(img,
+      placeHead() + PROMPT_MORE +
+      "上一轮已经列了这些：" + have + "。这次只补 1–3 个还没提到、画面里确实有的核心对象，不要重复上面的词。",
+      signal);
+    if (state.img !== img) return;          // 中途换了图：旧结果作废
+    if (!extra.length) {
+      hideOverlay();
+      showNotice("<b>画面里没再找到新的核心对象。</b>现在这些已经够用了。");
+      return;
+    }
+    const before = state.allBoxes.length;
+    const merged = mergeDupes(state.allBoxes.concat(buildCloudBoxes(extra, "n")));
+    hideOverlay();
+    if (merged.length <= before) {
+      showNotice("<b>新找到的都已经在清单里了。</b>");
+      return;
+    }
+    applyCloud(boxesForScene(merged, state.scene), merged);
+    renderSteps();
+  } catch (err) {
+    if (state.img !== img) return;
+    hideOverlay();
+    if (err && (err.name === "AbortError" || err.message === "ABORTED")) {
+      showNotice("<b>已取消「再找更多」。</b>清单保持原样。");
+      return;
+    }
+    showNotice("<b>再找更多没成功：</b>" + esc(String((err && err.message) || err)) + "。稍后再试一次。");
+  } finally {
+    if (state.img === img) {
+      state.abortController = null;
+      state.busy = false;
+      ovClose.hidden = true;
+    }
+    moreBusy = false;
+    syncMoreBtn();
+  }
+}
+
 const CLOUD_STOP = /^(photo|image|picture|background|scene|object|thing|item|text|color|colour|food|material)$/;
+
+/* 背景 / 表面 / 光影 / 穿戴物 / 汤汁：不是默认要学的核心对象。
+   提示词里已经明确不列，但模型偶尔还是会报（基线实测 window、ceiling、light、table、tablecloth、
+   sign、apron、mask、hat、hairnet、glove、towel、steam、condiment 都出现过），在这里统一挡掉。
+   只管名词；动作/形容是短语（shiny counter），不走这条。 */
+const SURFACE_STOP = /^(windows?|tables?|desks?|counters?|ceilings?|floors?|ground|walls?|sky|background|tablecloth|cloth|signs?|papers?|labels?|lights?|shadows?|corners?|surfaces?|edges?|frames?|shel(?:f|ves)|towels?|aprons?|masks?|hats?|caps?|hairnets?|gloves?|uniforms?|steam|smoke|condiments?|sauces?|soups?|liquid|oil|tiles?|flooring|posters?|stickers?)$/i;
 
 /* 同一个东西模型爱换着词说，这里归到一个主词，画面才不重复 */
 const SYN = {
@@ -2349,11 +2432,22 @@ const SYN = {
   "garbage can": "trash bin", "trash can": "trash bin", "rubbish bin": "trash bin",
   "dustbin": "trash bin", "bin": "trash bin", "garbage bin": "trash bin",
   "plant pot": "pot", "flowerpot": "pot",
-  "plastic bag": "bag", "paper bag": "bag",
-  "cell phone": "phone", "mobile phone": "phone", "smartphone": "phone",
-  "notebook computer": "laptop", "laptop computer": "laptop",
-  "keyboard": "keyboard", "computer keyboard": "keyboard",
-  "t shirt": "shirt", "tee": "shirt"
+  "plastic bag": "bag", "paper bag": "bag", "plastic bags": "bag", "bags": "bag",
+  "cell phone": "phone", "mobile phone": "phone", "smartphone": "phone", "phones": "phone",
+  "notebook computer": "laptop", "laptop computer": "laptop", "laptops": "laptop",
+  "keyboard": "keyboard", "computer keyboard": "keyboard", "keyboards": "keyboard",
+  "t shirt": "shirt", "tee": "shirt",
+  /* 饺子/蒸笼/餐具/食物：近义写法都归到最常用的那个词，避免 dumpling 和 steamed dumpling 各占一个编号 */
+  "dumplings": "dumpling", "steamed dumpling": "dumpling", "steamed dumplings": "dumpling",
+  "boiled dumpling": "dumpling", "boiled dumplings": "dumpling",
+  "fried dumpling": "dumpling", "fried dumplings": "dumpling",
+  "xiaolongbao": "dumpling", "jiaozi": "dumpling", "gyoza": "dumpling", "potsticker": "dumpling",
+  "steamers": "steamer", "bamboo steamer": "steamer", "metal steamer": "steamer",
+  "bowls": "bowl", "chopstick": "chopsticks", "trays": "tray",
+  "sweet potatoes": "sweet potato", "sweetpotato": "sweet potato", "sweetpotatoes": "sweet potato",
+  "corns": "corn", "corn cob": "corn", "corncob": "corn",
+  "pastries": "pastry", "breads": "bread", "buns": "bun", "steamed bun": "bun",
+  "books": "book", "cups": "cup", "bottles": "bottle", "plants": "plant", "chairs": "chair"
 };
 
 /* 明确是"同一个东西的两个叫法"：位置还挨着的话，合成一条词条，两个名字都留着 */
@@ -2485,7 +2579,11 @@ function buildCloudBoxes(items, fallbackKind){
       ? d.kind : (fallbackKind || "n");
     // 动作和形容是短语（picking up food），不能当名词那样归并，否则会被拆成 food
     const isPhrase = kind !== "n";
-    if (!isPhrase) en = SYN[en] || en;        // 同义词归并，避免 pedestrian 和 person 各标一个
+    if (!isPhrase) {
+      // 背景、表面、光影、穿戴物不进默认结果：只看名词本身或它的中心词（dining table → table）
+      if (SURFACE_STOP.test(en) || SURFACE_STOP.test(en.split(/\s+/).pop())) return;
+      en = SYN[en] || en;        // 同义词归并，避免 pedestrian 和 person 各标一个
+    }
     if (seen.has(kind + "|" + en)) return;
     let x = Number(d.x), y = Number(d.y);
     if (!isFinite(x) || !isFinite(y)) return;
@@ -2861,6 +2959,7 @@ function setMode(mode, silent, noSave){
   });
   renderSteps();
   renderPlaces();
+  syncMoreBtn();
   if (!silent && state.img) handleSource("image", state.img, state.photoName);
 }
 
@@ -3202,28 +3301,35 @@ async function cloudRecognize(img, urlHint, signal){
     state.sceneSentence = full.scene || "";
     if (!full.items.length) throw new Error("模型没给出可用的词");
     let all = buildCloudBoxes(full.items, "n");
-    // 名词不够 10 个就再要一轮（只补名词，动作和形容够说明一张图了）
-    let rounds = 0;
-    const nounCount = function () {
-      return all.filter(function (b) { return b.kind === "n"; }).length;
+    /* 默认只要 5–8 个核心对象，不再自动“补到 10 个”（基线实测两轮补词会把 apron、mask、ceiling、light、
+       window、sign 这些背景和穿戴物带进来）。只有去重后不同的名词不到 5 个时，才带着“还没写过的词”
+       再问一次，只补 1–3 个，最多一轮。想要更多由用户点「再找更多」。 */
+    const uniqueNounCount = function (list) {
+      const seen = new Set();
+      (list || []).forEach(function (b) {
+        if ((b.kind || "n") === "n" && !b.drop && b.word) seen.add(b.word);
+      });
+      return seen.size;
     };
-    while (nounCount() < 10 && rounds < 2) {
-      rounds++;
-      const have = all.filter(function (b) { return b.kind === "n"; })
-        .map(function (b) { return b.word; }).join(", ");
-      setOverlay("补充画面细节", "第二步：再找一轮容易漏掉的小物体", null, true);
+    let merged = mergeDupes(all);
+    if (uniqueNounCount(merged) < 5) {
+      const have = merged.filter(function (b) { return (b.kind || "n") === "n"; })
+        .map(function (b) { return b.word; });
+      setOverlay("补充核心对象", "还差几个，再找一轮", null, true);
       const extra = await cloudName(img,
-        placeHead() + CLOUD_PROMPT + "上一轮已经列了这些：" + have +
-        "。这次请只列画面里还没提到的其他物体，至少 6 个，不要重复上面的，格式同上，只输出 JSON 数组。",
+        placeHead() + PROMPT_MORE +
+        "上一轮已经列了这些：" + have.join(", ") +
+        "。这次只补 1–3 个还没提到、画面里确实有的核心对象，不要重复上面的词。",
         signal
       ).catch(function () { return []; });
       throwIfAborted(signal);
-      if (!extra.length) break;
-      all = all.concat(buildCloudBoxes(extra, "n"));
+      if (extra.length) {
+        all = all.concat(buildCloudBoxes(extra, "n"));
+        merged = mergeDupes(all);
+      }
     }
+    all = merged;
     if (!all.length) throw new Error("解析不出词名");
-    // 两轮各自去过重，合到一起还要再收一遍：同一辆电动车别占两个编号
-    all = mergeDupes(all);
     setOverlay("整理识别结果", "正在合并重复词，并校准每个编号的位置", null, true);
     const locals = await detTask;
     throwIfAborted(signal);
@@ -3498,6 +3604,7 @@ function buildEntries(){
   state.entries.forEach(function (e, i) { order.set(e.word, i + 1); });
   state.boxes.forEach(function (b) { b.num = order.get(b.word) || 1; });
   schedulePrefetch();
+  syncMoreBtn();
 }
 
 /* ===== 预取：识别完就悄悄把这一批词查好，点的时候直接出，不用等 ===== */
@@ -4803,7 +4910,7 @@ $("btnSample").addEventListener("click", function () { handleSource("remote", SA
 try {
   // ?scene=actions / adjectives：直接切到那一档（自己测试用）
   const autoScene = new URLSearchParams(location.search).get("scene");
-  if (autoScene && (CLOUD_PROMPTS[autoScene] || autoScene === "sentence")) {
+  if (autoScene && (STEP_NAMES[autoScene] || autoScene === "sentence")) {
     state.scene = autoScene;
     window.__fixedScene = true;
     state.unlocked = Math.max(state.unlocked, STEP_ORDER.indexOf(autoScene) + 1);
@@ -5407,6 +5514,8 @@ $("filters").addEventListener("click", function (e) {
   renderEntries();
 });
 
+$("btnMore").addEventListener("click", function () { extendMore(); });
+
 entriesEl.addEventListener("keydown", function (e) {
   if (e.target && e.target.classList && e.target.classList.contains("qin")) {
     if (e.key === "Enter") { e.preventDefault(); submitRow(e.target, false); }
@@ -5973,7 +6082,7 @@ $("cloudState").addEventListener("click", async function () {
   // 上次停在「动作 / 形容」，这次回来接着用（云端没连上就退回「东西」）
   try {
     const sc = localStorage.getItem(SCENE_KEY);
-    if (!window.__fixedScene && sc && (CLOUD_PROMPTS[sc] || sc === "sentence")) {
+    if (!window.__fixedScene && sc && (STEP_NAMES[sc] || sc === "sentence")) {
       state.unlocked = Math.max(state.unlocked, STEP_ORDER.indexOf(sc) + 1);
       if (sc === "objects" || ok || state.cloudOk !== false) setScene(sc, true, true);
     }
