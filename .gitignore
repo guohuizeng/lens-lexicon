@@ -22,3 +22,5 @@ thumbs.db
 desktop.ini
 # 跨域探针（一次性验证用）
 _probe*.html
+# 本地实验目录：测试图、原始响应、实验脚本（密钥 *.key 另外已忽略）
+_probe/
